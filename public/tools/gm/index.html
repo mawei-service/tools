@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <title>国密算法 · Tools</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/style.css?v=5">
+</head>
+<body data-page="gm">
+  <a class="skip-link" href="#main">跳到主要内容</a>
+  <div class="split">
+    <aside class="sidebar glass" id="site-sidebar" aria-label="侧边导航"></aside>
+    <div class="content-col">
+      <header class="toolbar glass">
+        <a class="toolbar-brand" href="/" aria-label="Tools 首页"><span class="brand-mark" aria-hidden="true">T</span><span>Tools</span></a>
+        <h1 class="toolbar-title">国密算法</h1>
+      </header>
+      <main class="screen" id="main">
+        <p class="page-intro">SM2 非对称加解密与签名 · SM3 哈希 · SM4 对称加解密，全部在浏览器中完成。</p>
+
+        <!-- Segmented control -->
+        <div class="segmented" role="tablist" aria-label="算法选择">
+          <button class="segmented-btn" role="tab" aria-selected="true" data-tab="sm2" type="button">SM2</button>
+          <button class="segmented-btn" role="tab" aria-selected="false" data-tab="sm3" type="button">SM3</button>
+          <button class="segmented-btn" role="tab" aria-selected="false" data-tab="sm4" type="button">SM4</button>
+        </div>
+
+        <!-- ==================== SM2 ==================== -->
+        <section class="card panel gm-panel" data-panel="sm2" aria-label="SM2 工具">
+          <h2 class="panel-heading">SM2 非对称加密</h2>
+          <p class="panel-desc">基于椭圆曲线的公钥密码算法，支持加解密与签名验签。</p>
+
+          <div class="gm-subsection">
+            <h3 class="gm-sub-heading">密钥对</h3>
+            <div class="tool-actions" style="justify-content:flex-start">
+              <button class="btn btn--tinted" id="sm2-genkey" type="button">生成密钥对</button>
+            </div>
+            <div>
+              <label class="field-label" for="sm2-pubkey">公钥（Hex）</label>
+              <textarea id="sm2-pubkey" class="field field--mono field--sm" spellcheck="false" placeholder="点击「生成密钥对」或粘贴公钥"></textarea>
+            </div>
+            <div>
+              <label class="field-label" for="sm2-privkey">私钥（Hex）</label>
+              <textarea id="sm2-privkey" class="field field--mono field--sm" spellcheck="false" placeholder="点击「生成密钥对」或粘贴私钥"></textarea>
+            </div>
+          </div>
+
+          <div class="gm-subsection">
+            <h3 class="gm-sub-heading">加解密</h3>
+            <div>
+              <label class="field-label" for="sm2-input">明文</label>
+              <textarea id="sm2-input" class="field" spellcheck="false" placeholder="输入要加密或解密的文最<></textarea>
+            </div>
+            <div class="tool-actions">
+              <button class="btn btn--prominent" id="sm2-encrypt" type="button">加密</button>
+              <button class="btn btn--tinted" id="sm2-decrypt" type="button">解密</button>
+            </div>
+            <div>
+              <label class="field-label" for="sm2-output">输出</label>
+              <pre class="code-output" id="sm2-output" aria-label="SM2 输出"></pre>
+            </div>
+          </div>
+
+          <div class="gm-subsection">
+            <h3 class="gm-sub-heading">签名 / 验签</h3>
+            <div>
+              <label class="field-label" for="sm2-sign-input">签名原文</label>
+              <textarea id="sm2-sign-input" class="field" spellcheck="false" placeholder="输入要签名的文本"></textarea>
+            </div>
+            <div class="tool-actions">
+              <button class="btn btn--prominent" id="sm2-sign" type="button">签名</button>
+              <button class="btn btn--tinted" id="sm2-verify" type="button">验签</button>
+            </div>
+            <div>
+              <label class="field-label" for="sm2-sign-output">签名值</label>
+              <pre class="code-output" id="sm2-sign-output" aria-label="SM2 签名输出"></pre>
+            </div>
+          </div>
+
+          <p class="message" id="sm2-message" role="status"></p>
+          <div class="tool-actions">
+            <button class="btn btn--plain" id="sm2-copy" type="button">复制输出</button>
+          </div>
+        </section>
+
+        <!-- ==================== SM3 ==================== -->
+        <section class="card panel gm-panel" data-panel="sm3" hidden aria-label="SM3 工具">
+          <h2 class="panel-heading">SM3 密码杂凑</h2>
+          <p class="panel-desc">256 位哈希算法，类似 SHA-256，输出 64 位十六进制摘要。</p>
+
+          <div>
+            <label class="field-label" for="sm3-input">输入文本</label>
+            <textarea id="sm3-input" class="field" spellcheck="false" placeholder="输入要计算哈希的文本"></textarea>
+          </div>
+          <div class="tool-actions">
+            <button class="btn btn--prominent" id="sm3-hash" type="button">计算摘要</button>
+            <button class="btn btn--plain" id="sm3-copy" type="button">复制结果</button>
+          </div>
+          <div>
+            <label class="field-label" for="sm3-output">摘要（Hex）</label>
+            <pre class="code-output" id="sm3-output" aria-label="SM3 输出"></pre>
+          </div>
+          <p class="message" id="sm3-message" role="status"></p>
+        </section>
+
+        <!-- ==================== SM4 ==================== -->
+        <section class="card panel gm-panel" data-panel="sm4" hidden aria-label="SM4 工具">
+          <h2 class="panel-heading">SM4 对称加密</h2>
+          <p class="panel-desc">128 位分组密码，支持 ECB / CBC 模式，密钥长度 128 bit。</p>
+
+          <div>
+            <label class="field-label" for="sm4-key">密钥（32 位 Hex = 16 字节）</label>
+            <div class="gm-key-row">
+              <textarea id="sm4-key" class="field field--mono field--sm" spellcheck="false" placeholder="32 位十六进制字符串，如 0123456789abcdeffedcba9876543210"></textarea>
+              <button class="btn btn--tinted btn--icon" id="sm4-genkey" type="button" title="生成随机密钥">🎲</button>
+            </div>
+          </div>
+
+          <div class="gm-mode-row">
+            <div>
+              <label class="field-label" for="sm4-mode">工作模式</label>
+              <select id="sm4-mode" class="field">
+                <option value="ecb">ECB</option>
+                <option value="cbc">CBC</option>
+              </select>
+            </div>
+            <div id="sm4-iv-group" hidden>
+              <label class="field-label" for="sm4-iv">IV（32 位 Hex）</label>
+              <div class="gm-key-row">
+                <textarea id="sm4-iv" class="field field--mono field--sm" spellcheck="false" placeholder="CBC 模式需要 IV"></textarea>
+                <button class="btn btn--tinted btn--icon" id="sm4-geniv" type="button" title="生成随机 IV">🎲</button>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="field-label" for="sm4-input">明文 / 密文</label>
+            <textarea id="sm4-input" class="field" spellcheck="false" placeholder="输入文本（加密）或 Hex 密文（解密）"></textarea>
+          </div>
+          <div class="tool-actions">
+            <button class="btn btn--prominent" id="sm4-encrypt" type="button">加密</button>
+            <button class="btn btn--tinted" id="sm4-decrypt" type="button">解密</button>
+          </div>
+          <div>
+            <label class="field-label" for="sm4-output">输出</label>
+            <pre class="code-output" id="sm4-output" aria-label="SM4 输出"></pre>
+          </div>
+          <p class="message" id="sm4-message" role="status"></p>
+          <div class="tool-actions">
+            <button class="btn btn--plain" id="sm4-copy" type="button">复制结果</button>
+          </div>
+        </section>
+      </main>
+      <footer class="site-footer">
+        <span>Tools</span><span aria-hidden="true">·</span><span>纯前端 · 无追踪</span>
+      </footer>
+    </div>
+  </div>
+  <nav class="tabbar glass" id="site-tabbar" aria-label="底部导航"></nav>
+  <script src="/assets/js/nav.js?v=5" type="module"></script>
+  <script type="module">
+    import smCrypto from 'https://esm.sh/sm-crypto@0.3.13';
+    const { sm2, sm3, sm4 } = smCrypto;
+
+    /* ---- helpers ---- */
+    function hexToBytes(hex) {
+      const clean = hex.replace(/\s/g, '');
+      const bytes = new Uint8Array(clean.length / 2);
+      for (let i = 0; i < clean.length; i += 2) {
+        bytes[i / 2] = parseInt(clean.substring(i, i + 2), 16);
+      }
+      return bytes;
+    }
+    function bytesToHex(bytes) {
+      return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    }
+    function randomHex(byteLen) {
+      const buf = new Uint8Array(byteLen);
+      crypto.getRandomValues(buf);
+      return bytesToHex(buf);
+    }
+    function utf8ToHex(str) {
+      return bytesToHex(new TextEncoder().encode(str));
+    }
+    function hexToUtf8(hex) {
+      return new TextDecoder().decode(hexToBytes(hex));
+    }
+
+    /* ---- tab switching ---- */
+    const tabs = document.querySelectorAll('.segmented-btn');
+    const panels = document.querySelectorAll('.gm-panel');
+    tabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        tabs.forEach((t) => t.setAttribute('aria-selected', 'false'));
+        tab.setAttribute('aria-selected', 'true');
+        const target = tab.dataset.tab;
+        panels.forEach((p) => { p.hidden = p.dataset.panel !== target; });
+      });
+    });
+
+    /* ---- message helpers ---- */
+    function makeMsg(el) {
+      return {
+        ok(text) { el.textContent = text || ''; el.classList.remove('message--error'); },
+        err(text) { el.textContent = text; el.classList.add('message--error'); },
+      };
+    }
+
+    /* ==================== SM2 ==================== */
+    (() => {
+      const pubEl = document.querySelector('#sm2-pubkey');
+      const privEl = document.querySelector('#sm2-privkey');
+      const inputEl = document.querySelector('#sm2-input');
+      const outputEl = document.querySelector('#sm2-output');
+      const signInputEl = document.querySelector('#sm2-sign-input');
+      const signOutputEl = document.querySelector('#sm2-sign-output');
+      const msg = makeMsg(document.querySelector('#sm2-message'));
+
+      document.querySelector('#sm2-genkey').addEventListener('click', () => {
+        const kp = sm2.generateKeyPairHex();
+        pubEl.value = kp.publicKey;
+        privEl.value = kp.privateKey;
+        msg.ok('密钥对已生成');
+      });
+
+      document.querySelector('#sm2-encrypt').addEventListener('click', () => {
+        try {
+          const pub = pubEl.value.trim();
+          if (!pub) { msg.err('请输入或生成公钥'); return; }
+          const cipher = sm2.doEncrypt(inputEl.value, pub);
+          outputEl.textContent = cipher;
+          msg.ok();
+        } catch (e) { msg.err(e.message); }
+      });
+
+      document.querySelector('#sm2-decrypt').addEventListener('click', () => {
+        try {
+          const priv = privEl.value.trim();
+          if (!priv) { msg.err('请输入或生成私钥'); return; }
+          const plain = sm2.doDecrypt(inputEl.value.trim(), priv);
+          outputEl.textContent = plain;
+          msg.ok();
+        } catch (e) { msg.err(e.message); }
+      });
+
+      document.querySelector('#sm2-sign').addEventListener('click', () => {
+        try {
+          const priv = privEl.value.trim();
+          if (!priv) { msg.err('请输入或生成私钥'); return; }
+          const sig = sm2.doSignature(signInputEl.value, priv);
+          signOutputEl.textContent = typeof sig === 'string' ? sig : (sig.signature || JSON.stringify(sig));
+          msg.ok();
+        } catch (e) { msg.err(e.message); }
+      });
+
+      document.querySelector('#sm2-verify').addEventListener('click', () => {
+        try {
+          const pub = pubEl.value.trim();
+          const sigHex = signOutputEl.textContent.trim();
+          if (!pub) { msg.err('请输入或生成公钥'); return; }
+          if (!sigHex) { msg.err('请先签名或粘贴签名值'); return; }
+          const result = sm2.doVerifySignature(signInputEl.value, sigHex, pub);
+          msg.ok(result ? '✅ 验签通过' : '❌ 验签失败');
+        } catch (e) { msg.err(e.message); }
+      });
+
+      document.querySelector('#sm2-copy').addEventListener('click', async () => {
+        const text = outputEl.textContent || signOutputEl.textContent;
+        if (!text) return;
+        await navigator.clipboard.writeText(text);
+        msg.ok('已复制');
+      });
+    })();
+
+    /* ==================== SM3 ==================== */
+    (() => {
+      const inputEl = document.querySelector('#sm3-input');
+      const outputEl = document.querySelector('#sm3-output');
+      const msg = makeMsg(document.querySelector('#sm3-message'));
+
+      document.querySelector('#sm3-hash').addEventListener('click', () => {
+        const hash = sm3(inputEl.value);
+        outputEl.textContent = hash;
+        msg.ok();
+      });
+
+      document.querySelector('#sm3-copy').addEventListener('click', async () => {
+        if (!outputEl.textContent) return;
+        await navigator.clipboard.writeText(outputEl.textContent);
+        msg.ok('已复制');
+      });
+    })();
+
+    /* ==================== SM4 ==================== */
+    (() => {
+      const keyEl = document.querySelector('#sm4-key');
+      const modeEl = document.querySelector('#sm4-mode');
+      const ivGroup = document.querySelector('#sm4-iv-group');
+      const ivEl = document.querySelector('#sm4-iv');
+      const inputEl = document.querySelector('#sm4-input');
+      const outputEl = document.querySelector('#sm4-output');
+      const msg = makeMsg(document.querySelector('#sm4-message'));
+
+      modeEl.addEventListener('change', () => {
+        ivGroup.hidden = modeEl.value !== 'cbc';
+      });
+
+      document.querySelector('#sm4-genkey').addEventListener('click', () => {
+        keyEl.value = randomHex(16);
+        msg.ok('密钥已生成');
+      });
+
+      document.querySelector('#sm4-geniv').addEventListener('click', () => {
+        ivEl.value = randomHex(16);
+      });
+
+      function getSm4Options() {
+        const opts = { input: 'utf8', output: 'string', padding: 'pkcs#7' };
+        if (modeEl.value === 'cbc') {
+          opts.mode = 'cbc';
+          const ivHex = ivEl.value.trim();
+          if (ivHex) opts.iv = hexToBytes(ivHex);
+        }
+        return opts;
+      }
+
+      document.querySelector('#sm4-encrypt').addEventListener('click', () => {
+        try {
+          const keyHex = keyEl.value.trim();
+          if (!keyHex) { msg.err('请输入或生成密钥'); return; }
+          const keyBytes = hexToBytes(keyHex);
+          if (keyBytes.length !== 16) { msg.err('密钥须为 32 位 Hex（16 字节）'); return; }
+          const opts = getSm4Options();
+          const result = sm4.encrypt(inputEl.value, keyBytes, opts);
+          outputEl.textContent = result;
+          msg.ok();
+        } catch (e) { msg.err(e.message); }
+      });
+
+      document.querySelector('#sm4-decrypt').addEventListener('click', () => {
+        try {
+          const keyHex = keyEl.value.trim();
+          if (!keyHex) { msg.err('请输入或生成密钥'); return; }
+          const keyBytes = hexToBytes(keyHex);
+          if (keyBytes.length !== 16) { msg.err('密钥须为 32 位 Hex（16 字节）'); return; }
+          const opts = getSm4Options();
+          const result = sm4.decrypt(inputEl.value.trim(), keyBytes, opts);
+          outputEl.textContent = result;
+          msg.ok();
+        } catch (e) { msg.err(e.message); }
+      });
+
+      document.querySelector('#sm4-copy').addEventListener('click', async () => {
+        if (!outputEl.textContent) return;
+        await navigator.clipboard.writeText(outputEl.textContent);
+        msg.ok('已复制');
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -38,6 +38,19 @@ function buildInfo(item) {
   const wm = (v.play_addr && v.play_addr.url_list && v.play_addr.url_list[0]) || '';
   const stats = item.statistics || {};
   const author = item.author || {};
+  // Multiple play endpoints: the CDN occasionally rejects one signed URL
+  // with a 403, so the frontend cycles through the candidates.
+  const candidates = [];
+  if (uri) {
+    candidates.push(
+      `https://aweme.snssdk.com/aweme/v1/play/?video_id=${uri}&ratio=1080p&line=0`,
+      `https://www.iesdouyin.com/aweme/v1/play/?video_id=${uri}&ratio=1080p&line=0`,
+      `https://www.douyin.com/aweme/v1/play/?video_id=${uri}&ratio=1080p&line=0`,
+      `https://aweme.snssdk.com/aweme/v1/play/?video_id=${uri}&ratio=720p&line=0`
+    );
+  }
+  if (wm) candidates.push(wm);
+  const uniq = [...new Set(candidates)];
   return {
     id: item.aweme_id || '',
     desc: item.desc || '',
@@ -51,8 +64,9 @@ function buildInfo(item) {
       comment: stats.comment_count || 0,
       share: stats.share_count || 0,
     },
-    playUrl: uri ? `https://aweme.snssdk.com/aweme/v1/play/?video_id=${uri}&ratio=1080p&line=0` : wm,
+    playUrl: uniq[0] || '',
     playWmUrl: wm,
+    candidates: uniq,
     pageUrl: `https://www.douyin.com/video/${item.aweme_id || ''}`,
   };
 }

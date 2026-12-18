@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <title>文本对比 · Tools</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/assets/css/style.css">
+  <link rel="stylesheet" href="/assets/css/style.css?v=5">
 </head>
 <body data-page="diff">
   <a class="skip-link" href="#main">跳到主要内容</a>
@@ -18,60 +18,115 @@
         <a class="toolbar-brand" href="/" aria-label="Tools 首页"><span class="brand-mark" aria-hidden="true">T</span><span>Tools</span></a>
         <h1 class="toolbar-title">文本对比</h1>
       </header>
-      <main class="screen" id="main">
-        <p class="page-intro">按行对比两段文本，新增与删除会标色显示。全部在浏览器里完成。</p>
-        <section class="card panel" aria-label="文本对比工具">
+
+      <main class="screen screen--diff" id="main">
+        <section class="diff-workspace" aria-label="文本对比工具">
+          <div class="diff-actions" aria-label="对比操作">
+            <button class="diff-action diff-action--primary" id="diff-run" type="button">对比</button>
+            <button class="diff-action" id="diff-swap" type="button">交换 A / B</button>
+            <button class="diff-action" id="diff-clear" type="button">清空</button>
+            <button class="diff-action" id="diff-copy-b" type="button">复制 B</button>
+            <button class="diff-action" id="diff-export-html" type="button">导出 HTML</button>
+            <button class="diff-action" id="diff-export-png" type="button">导出 PNG</button>
+          </div>
+
           <div class="diff-inputs">
-            <div>
-              <label class="field-label" for="diff-a">文本 A</label>
-              <textarea id="diff-a" class="field field--mono" spellcheck="false" placeholder="粘贴原始文本…"></textarea>
-            </div>
-            <div>
-              <label class="field-label" for="diff-b">文本 B</label>
-              <textarea id="diff-b" class="field field--mono" spellcheck="false" placeholder="粘贴对比文本…"></textarea>
-            </div>
+            <section class="diff-pane" aria-labelledby="diff-a-label">
+              <header class="diff-pane-head">
+                <h2 class="diff-pane-label" id="diff-a-label">A</h2>
+                <span class="diff-pane-meta" id="diff-a-meta">A · 0 行 · 0 字</span>
+              </header>
+              <textarea
+                id="diff-a"
+                class="diff-editor"
+                spellcheck="false"
+                autocapitalize="off"
+                autocomplete="off"
+                placeholder="粘贴原始文本…"
+                aria-label="文本 A"></textarea>
+            </section>
+
+            <section class="diff-pane" aria-labelledby="diff-b-label">
+              <header class="diff-pane-head">
+                <h2 class="diff-pane-label" id="diff-b-label">B</h2>
+                <span class="diff-pane-meta" id="diff-b-meta">B · 0 行 · 0 字</span>
+              </header>
+              <textarea
+                id="diff-b"
+                class="diff-editor"
+                spellcheck="false"
+                autocapitalize="off"
+                autocomplete="off"
+                placeholder="粘贴对比文本…"
+                aria-label="文本 B"></textarea>
+            </section>
           </div>
-          <div class="tool-actions">
-            <button class="btn btn--prominent" id="diff-run" type="button">对比</button>
-            <button class="btn btn--tinted" id="diff-swap" type="button">交换 A / B</button>
-            <button class="btn btn--plain" id="diff-clear" type="button">清空</button>
-          </div>
-          <div>
-            <label class="field-label" for="diff-output">结果</label>
-            <div class="diff-output" id="diff-output" aria-label="对比结果" tabindex="0"></div>
-          </div>
-          <p class="message" id="diff-message" role="status"></p>
+
+          <section class="diff-result" aria-labelledby="diff-result-title">
+            <header class="diff-result-head">
+              <h2 id="diff-result-title">对比结果</h2>
+              <span class="diff-stats" id="diff-stats" role="status" aria-live="polite">等待输入</span>
+            </header>
+            <div class="diff-output" id="diff-output" tabindex="0" aria-label="对比结果"></div>
+            <p class="message" id="diff-message" role="status"></p>
+          </section>
         </section>
       </main>
+
       <footer class="site-footer">
-        <span>Tools</span><span aria-hidden="true">·</span><span>由 Cloudflare Pages 提供静态托管</span>
+        <span>Tools</span><span aria-hidden="true">·</span><span>纯前端 · 无追踪</span>
       </footer>
     </div>
   </div>
   <nav class="tabbar glass" id="site-tabbar" aria-label="底部导航"></nav>
-  <script src="/assets/js/nav.js" type="module"></script>
+  <script src="/assets/js/nav.js?v=5" type="module"></script>
   <script type="module">
     const inputA = document.querySelector('#diff-a');
     const inputB = document.querySelector('#diff-b');
+    const metaA = document.querySelector('#diff-a-meta');
+    const metaB = document.querySelector('#diff-b-meta');
+    const stats = document.querySelector('#diff-stats');
     const output = document.querySelector('#diff-output');
     const message = document.querySelector('#diff-message');
+
+    let currentOps = [];
+    let diffTimer = 0;
 
     function setMessage(text, isError = false) {
       message.textContent = text;
       message.classList.toggle('message--error', isError);
     }
 
+    function splitLines(text) {
+      return text === '' ? [] : text.split(/\r\n|\r|\n/);
+    }
+
+    function countCharacters(text) {
+      return Array.from(text).length;
+    }
+
+    function updateInputMeta() {
+      const a = inputA.value;
+      const b = inputB.value;
+      metaA.textContent = `A · ${splitLines(a).length} 行 · ${countCharacters(a)} 字`;
+      metaB.textContent = `B · ${splitLines(b).length} 行 · ${countCharacters(b)} 字`;
+    }
+
     /* Line diff: trim the common prefix/suffix, then LCS on the middle.
-       DP is capped so very large inputs stay responsive. */
+       The DP table is capped so very large inputs stay responsive. */
     function diffLines(aText, bText) {
-      const a = aText.split('\n');
-      const b = bText.split('\n');
+      const a = splitLines(aText);
+      const b = splitLines(bText);
       const ops = [];
       let start = 0;
       while (start < a.length && start < b.length && a[start] === b[start]) start++;
+
       let endA = a.length;
       let endB = b.length;
-      while (endA > start && endB > start && a[endA - 1] === b[endB - 1]) { endA--; endB--; }
+      while (endA > start && endB > start && a[endA - 1] === b[endB - 1]) {
+        endA--;
+        endB--;
+      }
 
       for (let i = 0; i < start; i++) ops.push({ t: 'eq', line: a[i] });
 
@@ -92,12 +147,19 @@
               : Math.max(dp[i + 1][j], dp[i][j + 1]);
           }
         }
+
         let i = 0;
         let j = 0;
         while (i < n && j < m) {
-          if (midA[i] === midB[j]) { ops.push({ t: 'eq', line: midA[i] }); i++; j++; }
-          else if (dp[i + 1][j] >= dp[i][j + 1]) { ops.push({ t: 'del', line: midA[i++] }); }
-          else { ops.push({ t: 'add', line: midB[j++] }); }
+          if (midA[i] === midB[j]) {
+            ops.push({ t: 'eq', line: midA[i] });
+            i++;
+            j++;
+          } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+            ops.push({ t: 'del', line: midA[i++] });
+          } else {
+            ops.push({ t: 'add', line: midB[j++] });
+          }
         }
         while (i < n) ops.push({ t: 'del', line: midA[i++] });
         while (j < m) ops.push({ t: 'add', line: midB[j++] });
@@ -106,71 +168,336 @@
       for (let k = endA; k < a.length; k++) ops.push({ t: 'eq', line: a[k] });
 
       // Line numbers over the full op list: eq advances both counters,
-      // del advances only the A side, add only the B side.
+      // del advances only A, add only B.
       let na = 0;
       let nb = 0;
       for (const op of ops) {
-        if (op.t === 'eq') { op.na = ++na; op.nb = ++nb; }
-        else if (op.t === 'del') { op.na = ++na; op.nb = ''; }
-        else { op.na = ''; op.nb = ++nb; }
+        if (op.t === 'eq') {
+          op.na = ++na;
+          op.nb = ++nb;
+        } else if (op.t === 'del') {
+          op.na = ++na;
+          op.nb = '';
+        } else {
+          op.na = '';
+          op.nb = ++nb;
+        }
       }
       return ops;
     }
 
-    function render(ops) {
-      output.replaceChildren();
-      if (!ops.length) {
-        output.innerHTML = '<p class="empty-state">没有可对比的内容。</p>';
+    function getDiffCounts(ops) {
+      let added = 0;
+      let removed = 0;
+      let same = 0;
+      for (const op of ops) {
+        if (op.t === 'add') added++;
+        else if (op.t === 'del') removed++;
+        else same++;
+      }
+      return { added, removed, same };
+    }
+
+    function updateStats() {
+      if (!currentOps.length) {
+        stats.textContent = '等待输入';
         return;
       }
+      const { added, removed, same } = getDiffCounts(currentOps);
+      stats.textContent = added || removed
+        ? `${same} 行相同 · +${added} 行新增 · −${removed} 行删除`
+        : `完全相同 · ${same} 行`;
+    }
+
+    function render(ops) {
+      currentOps = ops;
+      output.replaceChildren();
+      updateStats();
+      if (!ops.length) return;
+
       const frag = document.createDocumentFragment();
       for (const op of ops) {
         const row = document.createElement('div');
-        row.className = `diff-line diff-line--${op.t}`;
-        const gutter = document.createElement('span');
-        gutter.className = 'diff-gutter';
-        gutter.textContent = op.t === 'add' ? '+' : op.t === 'del' ? '−' : ' ';
-        const num = document.createElement('span');
-        num.className = 'diff-num';
-        num.textContent = op.t === 'add' ? (op.nb ?? '') : (op.na ?? '');
+        row.className = `diff-row diff-row--${op.t}`;
+
+        const marker = document.createElement('span');
+        marker.className = 'diff-row-marker';
+        marker.textContent = op.t === 'add' ? '+' : op.t === 'del' ? '−' : '';
+
+        const numA = document.createElement('span');
+        numA.className = 'diff-row-num';
+        numA.textContent = op.na ?? '';
+
+        const numB = document.createElement('span');
+        numB.className = 'diff-row-num';
+        numB.textContent = op.nb ?? '';
+
         const text = document.createElement('span');
-        text.className = 'diff-text';
+        text.className = 'diff-row-text';
         text.textContent = op.line;
-        row.append(gutter, num, text);
+
+        row.append(marker, numA, numB, text);
         frag.append(row);
       }
       output.append(frag);
     }
 
-    document.querySelector('#diff-run').addEventListener('click', () => {
+    function runDiff({ requireInput = false } = {}) {
+      window.clearTimeout(diffTimer);
+      updateInputMeta();
+
       const a = inputA.value;
       const b = inputB.value;
       if (!a && !b) {
-        setMessage('请至少输入一段文本。', true);
+        render([]);
+        if (requireInput) setMessage('请至少输入一段文本。', true);
+        else setMessage('');
         return;
       }
-      const ops = diffLines(a, b);
-      render(ops);
-      const added = ops.filter((o) => o.t === 'add').length;
-      const removed = ops.filter((o) => o.t === 'del').length;
-      const same = ops.filter((o) => o.t === 'eq').length;
-      setMessage(added || removed
-        ? `+${added} 行新增 · −${removed} 行删除 · ${same} 行相同。`
-        : '两段文本完全相同。');
-    });
+
+      render(diffLines(a, b));
+      setMessage('');
+    }
+
+    function scheduleDiff() {
+      updateInputMeta();
+      window.clearTimeout(diffTimer);
+      diffTimer = window.setTimeout(() => runDiff(), 140);
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function timestampName(ext) {
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+      return `文本对比-${stamp}.${ext}`;
+    }
+
+    async function copyText(text) {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        return;
+      }
+      const helper = document.createElement('textarea');
+      helper.value = text;
+      helper.setAttribute('readonly', '');
+      helper.style.position = 'fixed';
+      helper.style.opacity = '0';
+      document.body.append(helper);
+      helper.select();
+      document.execCommand('copy');
+      helper.remove();
+    }
+
+    function exportHtml() {
+      if (!currentOps.length) {
+        setMessage('还没有可导出的对比结果。', true);
+        return;
+      }
+      const { added, removed, same } = getDiffCounts(currentOps);
+      const summary = added || removed
+        ? `${same} 行相同 · +${added} 行新增 · −${removed} 行删除`
+        : `完全相同 · ${same} 行`;
+      const rows = currentOps.map((op) => `
+        <tr class="${op.t}">
+          <td class="marker">${op.t === 'add' ? '+' : op.t === 'del' ? '−' : ''}</td>
+          <td class="num">${op.na ?? ''}</td>
+          <td class="num">${op.nb ?? ''}</td>
+          <td class="text">${escapeHtml(op.line) || '&nbsp;'}</td>
+        </tr>`).join('');
+
+      const html = `<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>文本对比结果</title>
+<style>
+  :root { color-scheme: light; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  body { margin: 0; background: #f2f2f7; color: #1d1d1f; }
+  main { max-width: 1440px; margin: 0 auto; padding: 32px 24px 48px; }
+  h1 { margin: 0 0 8px; font-size: 24px; line-height: 1.3; }
+  .summary { margin: 0 0 20px; color: #6e6e73; font-size: 14px; }
+  .sheet { overflow: hidden; border: 1px solid #d1d1d6; border-radius: 14px; background: #fff; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 13px; line-height: 1.55; }
+  td { padding: 5px 8px; vertical-align: top; border-bottom: 1px solid #f0f0f2; }
+  tr:last-child td { border-bottom: 0; }
+  .marker { width: 28px; text-align: center; font-weight: 700; }
+  .num { width: 52px; color: #8e8e93; text-align: right; user-select: none; }
+  .text { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .del { background: #fff1f1; }
+  .del .marker { color: #d70015; }
+  .add { background: #eefaf1; }
+  .add .marker { color: #1a7f37; }
+  @media print { body { background: #fff; } main { padding: 0; } .sheet { border-radius: 0; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>文本对比结果</h1>
+  <p class="summary">${escapeHtml(summary)}</p>
+  <div class="sheet"><table><tbody>${rows}
+  </tbody></table></div>
+</main>
+</body>
+</html>
+`;
+      downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), timestampName('html'));
+      setMessage('已导出 HTML。');
+    }
+
+    async function exportPng() {
+      if (!currentOps.length) {
+        setMessage('还没有可导出的对比结果。', true);
+        return;
+      }
+
+      await document.fonts?.ready;
+      const width = 1600;
+      const scale = 2;
+      const padX = 20;
+      const headerHeight = 76;
+      const footerHeight = 20;
+      const markerWidth = 28;
+      const numWidth = 52;
+      const textGap = 16;
+      const textX = padX + markerWidth + numWidth * 2 + textGap;
+      const textMaxWidth = width - textX - padX;
+      const lineHeight = 21;
+      const rowPadding = 7;
+      const monoFont = '13px ui-monospace, "SF Mono", Menlo, Consolas, monospace';
+
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      ctx.font = monoFont;
+
+      const wrapText = (value) => {
+        const chars = Array.from(value.replace(/\t/g, '    ') || ' ');
+        const lines = [];
+        let current = '';
+        for (const char of chars) {
+          if (current && ctx.measureText(current + char).width > textMaxWidth) {
+            lines.push(current);
+            current = char;
+          } else {
+            current += char;
+          }
+        }
+        if (current || !lines.length) lines.push(current);
+        return lines;
+      };
+
+      const measured = currentOps.map((op) => {
+        const lines = wrapText(op.line);
+        return { op, lines, height: lines.length * lineHeight + rowPadding * 2 };
+      });
+      const contentHeight = measured.reduce((sum, row) => sum + row.height, 0);
+      const height = headerHeight + contentHeight + footerHeight;
+
+      canvas.width = width * scale;
+      canvas.height = height * scale;
+      ctx.scale(scale, scale);
+      ctx.font = monoFont;
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, width, height);
+
+      ctx.fillStyle = '#1d1d1f';
+      ctx.font = '600 20px -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif';
+      ctx.fillText('文本对比结果', padX, 20);
+      ctx.font = '13px -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif';
+      ctx.fillStyle = '#6e6e73';
+      ctx.fillText(stats.textContent, padX, 48);
+
+      let y = headerHeight;
+      for (const { op, lines, height: rowHeight } of measured) {
+        if (op.t === 'add') ctx.fillStyle = '#eefaf1';
+        else if (op.t === 'del') ctx.fillStyle = '#fff1f1';
+        else ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, y, width, rowHeight);
+
+        const textY = y + rowPadding;
+        ctx.fillStyle = '#8e8e93';
+        if (op.na !== '') ctx.fillText(String(op.na), padX + markerWidth + numWidth - ctx.measureText(String(op.na)).width, textY);
+        if (op.nb !== '') ctx.fillText(String(op.nb), padX + markerWidth + numWidth * 2 - ctx.measureText(String(op.nb)).width, textY);
+
+        if (op.t !== 'eq') {
+          ctx.fillStyle = op.t === 'add' ? '#1a7f37' : '#d70015';
+          ctx.font = `700 ${monoFont}`;
+          ctx.fillText(op.t === 'add' ? '+' : '−', padX + markerWidth / 2 - ctx.measureText(op.t === 'add' ? '+' : '−').width / 2, textY);
+          ctx.font = monoFont;
+        }
+
+        ctx.fillStyle = '#1d1d1f';
+        lines.forEach((line, index) => ctx.fillText(line, textX, textY + index * lineHeight));
+        y += rowHeight;
+      }
+
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+      if (!blob) {
+        setMessage('PNG 导出失败，请重试。', true);
+        return;
+      }
+      downloadBlob(blob, timestampName('png'));
+      setMessage('已导出 PNG。');
+    }
+
+    inputA.addEventListener('input', scheduleDiff);
+    inputB.addEventListener('input', scheduleDiff);
+
+    document.querySelector('#diff-run').addEventListener('click', () => runDiff({ requireInput: true }));
 
     document.querySelector('#diff-swap').addEventListener('click', () => {
-      const t = inputA.value;
+      const value = inputA.value;
       inputA.value = inputB.value;
-      inputB.value = t;
+      inputB.value = value;
+      runDiff();
     });
 
     document.querySelector('#diff-clear').addEventListener('click', () => {
       inputA.value = '';
       inputB.value = '';
-      output.replaceChildren();
+      runDiff();
       setMessage('');
+      inputA.focus();
     });
+
+    document.querySelector('#diff-copy-b').addEventListener('click', async () => {
+      if (!inputB.value) {
+        setMessage('B 还没有内容。', true);
+        return;
+      }
+      try {
+        await copyText(inputB.value);
+        setMessage('已复制 B。');
+      } catch {
+        setMessage('复制失败，请手动选择 B 内容。', true);
+      }
+    });
+
+    document.querySelector('#diff-export-html').addEventListener('click', exportHtml);
+    document.querySelector('#diff-export-png').addEventListener('click', exportPng);
+
+    updateInputMeta();
   </script>
 </body>
 </html>

@@ -23,6 +23,13 @@ const tools = [
     href: '/tools/base64/',
   },
   {
+    title: 'URL 编解码',
+    description: 'URL 在线编码与解码，支持组件 / 整串模式和多次转换。',
+    icon: 'link',
+    tint: 'tint-blue',
+    href: '/tools/url/',
+  },
+  {
     title: 'Unix 时间戳',
     description: '查看和转换秒级、毫秒级时间戳。',
     icon: 'clock',
@@ -30,11 +37,11 @@ const tools = [
     href: '/tools/timestamp/',
   },
   {
-    title: 'UUID 生成',
-    description: '批量生成随机的 UUID v4。',
-    icon: 'hash',
+    title: 'Cron 表达式',
+    description: '校验并解读 Cron 表达式，计算未来执行时间。',
+    icon: 'calendar',
     tint: 'tint-purple',
-    href: '/tools/uuid/',
+    href: '/tools/cron/',
   },
   {
     title: '随机字符串',
@@ -56,6 +63,13 @@ const tools = [
     icon: 'columns',
     tint: 'tint-cyan',
     href: '/tools/diff/',
+  },
+  {
+    title: '国密算法',
+    description: 'SM2 加解密 / 签名验签、SM3 哈希、SM4 对称加解密。',
+    icon: 'lock',
+    tint: 'tint-red',
+    href: '/tools/gm/',
   },
 ];
 

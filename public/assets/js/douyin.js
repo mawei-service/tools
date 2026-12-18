@@ -29,6 +29,8 @@ const PROXIES = [
   (url) => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
   (url) => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`,
   (url) => `https://test.cors.workers.dev/?${url}`,
+  (url) => `https://corsproxy.io/?url=${encodeURIComponent(url)}`,
+  (url) => `https://api.cors.lol/?url=${encodeURIComponent(url)}`,
 ];
 
 let current = null;
@@ -63,6 +65,17 @@ function buildInfo(item) {
   const wm = (v.play_addr && v.play_addr.url_list && v.play_addr.url_list[0]) || '';
   const stats = item.statistics || {};
   const author = item.author || {};
+  const candidates = [];
+  if (uri) {
+    candidates.push(
+      `https://aweme.snssdk.com/aweme/v1/play/?video_id=${uri}&ratio=1080p&line=0`,
+      `https://www.iesdouyin.com/aweme/v1/play/?video_id=${uri}&ratio=1080p&line=0`,
+      `https://www.douyin.com/aweme/v1/play/?video_id=${uri}&ratio=1080p&line=0`,
+      `https://aweme.snssdk.com/aweme/v1/play/?video_id=${uri}&ratio=720p&line=0`
+    );
+  }
+  if (wm) candidates.push(wm);
+  const uniq = [...new Set(candidates)];
   return {
     id: item.aweme_id || '',
     desc: item.desc || '',
@@ -76,8 +89,9 @@ function buildInfo(item) {
       comment: stats.comment_count || 0,
       share: stats.share_count || 0,
     },
-    playUrl: uri ? `https://aweme.snssdk.com/aweme/v1/play/?video_id=${uri}&ratio=1080p&line=0` : wm,
+    playUrl: uniq[0] || '',
     playWmUrl: wm,
+    candidates: uniq,
     pageUrl: `https://www.douyin.com/video/${item.aweme_id || ''}`,
   };
 }
@@ -158,20 +172,45 @@ async function resolveShortLink(url) {
   return '';
 }
 
-async function viaProxies({ url, id }) {
-  if (!id && url) id = await resolveShortLink(url);
-  const target = id
-    ? `https://www.iesdouyin.com/share/video/${id}/`
-    : url;
-  if (!target) return null;
-  for (const proxy of PROXIES) {
-    try {
-      const res = await fetchWithTimeout(proxy(target), 25000);
-      if (!res.ok) continue;
+async function tryTarget(target) {
+  /* Fire every proxy for this target in parallel; the first parseable
+     result wins. Public proxies come and go, so redundancy beats
+     serial retries. */
+  const results = await Promise.allSettled(
+    PROXIES.map(async (proxy) => {
+      const res = await fetchWithTimeout(proxy(target), 20000);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const html = await res.text();
       const info = parseShareHtml(html);
+      if (!info) throw new Error('unparsable html');
+      return info;
+    })
+  );
+  for (const result of results) {
+    if (result.status === 'fulfilled') return result.value;
+  }
+  return null;
+}
+
+async function viaProxies({ url, id }) {
+  const targets = [];
+  if (id) targets.push(`https://www.iesdouyin.com/share/video/${id}/`);
+  if (url) targets.push(url);
+  if (!targets.length) return null;
+
+  for (const target of targets) {
+    const info = await tryTarget(target);
+    if (info) return info;
+  }
+
+  /* Last resort: resolve the short link via microlink to discover the
+     canonical share-page id, then fetch that page through the proxies. */
+  if (url && !id) {
+    const resolved = await resolveShortLink(url);
+    if (resolved) {
+      const info = await tryTarget(`https://www.iesdouyin.com/share/video/${resolved}/`);
       if (info) return info;
-    } catch { /* try the next proxy */ }
+    }
   }
   return null;
 }
@@ -205,7 +244,12 @@ function setMessage(text, isError = false) {
 
 function render(info) {
   current = info;
-  const playUrl = info.playUrl || info.playWmUrl;
+  const list = (info.candidates && info.candidates.length)
+    ? info.candidates
+    : [info.playUrl, info.playWmUrl].filter(Boolean);
+  current.candidates = list;
+  current.candidateIndex = 0;
+  const playUrl = list[0] || '';
 
   if (playUrl) {
     video.hidden = false;
@@ -236,13 +280,14 @@ function render(info) {
   result.hidden = false;
 }
 
-/* If the no-watermark endpoint fails for this video, retry with the
-   watermark URL from the share page. */
+/* If one play URL fails (CDN 403, expired signature, timeout), cycle to
+   the next candidate until one plays. */
 video.addEventListener('error', () => {
-  if (!current || !current.playWmUrl) return;
-  const candidate = new URL(current.playWmUrl, location.href).href;
-  if (!video.currentSrc.endsWith(candidate) && video.src !== candidate) {
-    video.src = current.playWmUrl;
+  if (!current || !current.candidates) return;
+  const next = (current.candidateIndex || 0) + 1;
+  if (next < current.candidates.length) {
+    current.candidateIndex = next;
+    video.src = current.candidates[next];
   }
 });
 
@@ -271,44 +316,53 @@ async function parse() {
   }
 }
 
+/* Probe a (same-origin) download URL cheaply: one byte of range request. */
+async function probeUrl(url) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const res = await fetch(url, {
+      signal: controller.signal,
+      headers: { Range: 'bytes=0-0' },
+    });
+    return res.ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function download() {
   if (!current) return;
-  const source = current.playUrl || current.playWmUrl;
-  if (!source) return;
+  const list = (current.candidates && current.candidates.length)
+    ? current.candidates
+    : [current.playUrl || current.playWmUrl].filter(Boolean);
+  if (!list.length) return;
+
+  const name =
+    `${(current.desc || current.id || 'douyin').replace(/[\\/:*?"<>|\r\n]+/g, ' ').trim().slice(0, 40) || 'douyin'}.mp4`;
+
   downloadBtn.disabled = true;
-  dlMessage.textContent = '正在获取视频…';
   try {
-    const res = await fetchWithTimeout(source, 120000);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const total = Number(res.headers.get('content-length')) || 0;
-    let blob;
-    if (total && res.body) {
-      const reader = res.body.getReader();
-      const chunks = [];
-      let received = 0;
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        chunks.push(value);
-        received += value.length;
-        dlMessage.textContent = `下载中… ${Math.round((received / total) * 100)}%`;
+    for (let i = 0; i < list.length; i++) {
+      const source = list[i];
+      dlMessage.textContent = i === 0 ? '准备下载…' : `切换线路 ${i + 1} 重试…`;
+      /* Same-origin proxy => `download` attribute works, no new tab. */
+      const proxy = `/api/douyin/video?u=${encodeURIComponent(source)}`;
+      if (await probeUrl(proxy)) {
+        const link = document.createElement('a');
+        link.href = proxy;
+        link.download = name;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        dlMessage.textContent = '已开始保存';
+        return;
       }
-      blob = new Blob(chunks, { type: 'video/mp4' });
-    } else {
-      blob = await res.blob();
     }
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${(current.desc || current.id || 'douyin').replace(/[\\/:*?"<>|\r\n]+/g, ' ').trim().slice(0, 40) || 'douyin'}.mp4`;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
-    dlMessage.textContent = '已开始保存';
-  } catch {
-    window.open(source, '_blank', 'noopener');
-    dlMessage.textContent = '已在新标签页打开，可右键另存为。';
+    dlMessage.textContent = '下载失败，请重试。';
+    dlMessage.classList.add('message--error');
   } finally {
     downloadBtn.disabled = false;
   }

@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <title>Cron 表达式 · Tools</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/style.css?v=5">
+</head>
+<body data-page="cron">
+  <a class="skip-link" href="#main">跳到主要内容</a>
+  <div class="split">
+    <aside class="sidebar glass" id="site-sidebar" aria-label="侧边导航"></aside>
+    <div class="content-col">
+      <header class="toolbar glass">
+        <a class="toolbar-brand" href="/" aria-label="Tools 首页"><span class="brand-mark" aria-hidden="true">T</span><span>Tools</span></a>
+        <h1 class="toolbar-title">Cron 表达式</h1>
+      </header>
+      <main class="screen" id="main">
+        <p class="page-intro">校验 5 位 Cron 表达式，解读字段含义，并计算接下来 10 次执行时间。</p>
+        <section class="card panel" aria-label="Cron 表达式工具">
+          <div>
+            <label class="field-label" for="cron-input">Cron 表达式</label>
+            <input id="cron-input" class="field field--mono" spellcheck="false" autocomplete="off" placeholder="例如 */5 * * * * 或 0 9 * * 1-5" value="*/5 * * * *">
+          </div>
+          <div>
+            <span class="field-label">常用示例</span>
+            <div class="cron-presets" role="group" aria-label="常用 Cron 表达式">
+              <button class="cron-preset" type="button" data-cron="* * * * *">每分钟</button>
+              <button class="cron-preset" type="button" data-cron="*/5 * * * *">每 5 分钟</button>
+              <button class="cron-preset" type="button" data-cron="0 * * * *">每小时整点</button>
+              <button class="cron-preset" type="button" data-cron="0 0 * * *">每天 00:00</button>
+              <button class="cron-preset" type="button" data-cron="0 9 * * 1-5">工作日 09:00</button>
+              <button class="cron-preset" type="button" data-cron="0 0 1 * *">每月 1 日</button>
+            </div>
+          </div>
+          <div class="tool-actions">
+            <button class="btn btn--prominent" id="cron-parse" type="button">解析</button>
+            <button class="btn btn--plain" id="cron-copy" type="button">复制结果</button>
+          </div>
+          <div>
+            <label class="field-label" for="cron-description">表达式含义</label>
+            <pre class="code-output" id="cron-description" aria-label="表达式含义"></pre>
+          </div>
+          <div>
+            <label class="field-label" for="cron-next">接下来 10 次执行时间</label>
+            <pre class="code-output" id="cron-next" aria-label="未来执行时间"></pre>
+          </div>
+          <p class="message" id="cron-message" role="status"></p>
+        </section>
+      </main>
+      <footer class="site-footer">
+        <span>Tools</span><span aria-hidden="true">·</span><span>纯前端 · 无追踪</span>
+      </footer>
+    </div>
+  </div>
+  <nav class="tabbar glass" id="site-tabbar" aria-label="底部导航"></nav>
+  <script src="/assets/js/nav.js?v=5" type="module"></script>
+  <script type="module">
+    const input = document.querySelector('#cron-input');
+    const descriptionEl = document.querySelector('#cron-description');
+    const nextEl = document.querySelector('#cron-next');
+    const messageEl = document.querySelector('#cron-message');
+
+    const FIELDS = [
+      { key: 'minute', label: '分钟', unit: '分钟', min: 0, max: 59 },
+      { key: 'hour', label: '小时', unit: '小时', min: 0, max: 23 },
+      { key: 'day', label: '日', unit: '日', min: 1, max: 31 },
+      { key: 'month', label: '月', unit: '月', min: 1, max: 12 },
+      { key: 'week', label: '星期', unit: '星期', min: 0, max: 6 },
+    ];
+    const MONTH_NAMES = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+    const WEEK_NAMES = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
+    const WEEK_LABELS = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+    const MONTH_LABELS = ['1 月', '2 月', '3 月', '4 月', '5 月', '6 月', '7 月', '8 月', '9 月', '10 月', '11 月', '12 月'];
+
+    const dateFormatter = new Intl.DateTimeFormat('zh-CN', {
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', weekday: 'short', hour12: false,
+    });
+
+    function toNumber(text, field) {
+      const raw = text.trim().toLowerCase();
+      if (field.key === 'month' && raw in MONTH_NAMES) return MONTH_NAMES[raw];
+      if (field.key === 'week' && raw in WEEK_NAMES) return WEEK_NAMES[raw];
+      if (!/^\d+$/.test(raw)) throw new Error(`${field.label}「${text}」不是有效数字`);
+      const value = Number(raw);
+      if (field.key === 'week' && value === 7) return 0;
+      if (value < field.min || value > field.max) {
+        throw new Error(`${field.label}需要在 ${field.min}–${field.max} 之间`);
+      }
+      return value;
+    }
+
+    function parsePart(part, field) {
+      const match = part.match(/^([^/]+)(?:\/(\d+))?$/);
+      if (!match) throw new Error(`${field.label}「${part}」格式无效`);
+      const [, base, stepText] = match;
+      const step = stepText === undefined ? 1 : Number(stepText);
+      if (!Number.isInteger(step) || step < 1) throw new Error(`${field.label}步长「${stepText}」无效`);
+
+      const values = new Set();
+      for (const item of base.split(',')) {
+        const token = item.trim();
+        if (!token) throw new Error(`${field.label}「${part}」格式无效`);
+
+        let start = field.min;
+        let end = field.max;
+        const star = token === '*';
+
+        if (!star) {
+          if (token.includes('-')) {
+            const bounds = token.split('-');
+            if (bounds.length !== 2) throw new Error(`${field.label}「${token}」格式无效`);
+            const [left, right] = bounds;
+            start = toNumber(left, field);
+            end = toNumber(right, field);
+            if (start > end) throw new Error(`${field.label}范围 ${left}–${right} 无效`);
+          } else {
+            start = toNumber(token, field);
+            end = start;
+          }
+        }
+
+        if (star && step === 1) {
+          for (let value = field.min; value <= field.max; value++) values.add(value);
+        } else {
+          for (let value = start; value <= end; value += step) values.add(value);
+        }
+      }
+      if (!values.size) throw new Error(`${field.label}「${part}」没有匹配值`);
+
+      const sorted = [...values].sort((a, b) => a - b);
+      return {
+        raw: part,
+        star: base === '*',
+        step,
+        start: sorted[0],
+        end: sorted.at(-1),
+        values: sorted,
+      };
+    }
+
+    function parseCron(expression) {
+      const parts = expression.trim().split(/\s+/);
+      if (parts.length !== 5) {
+        throw new Error(`需要 5 个字段（分、时、日、月、星期），当前是 ${parts.length} 个`);
+      }
+      return FIELDS.map((field, index) => parsePart(parts[index], field)).map((parsed, index) => ({
+        ...parsed,
+        ...FIELDS[index],
+        restricted: parts[index] !== '*',
+      }));
+    }
+
+    function describeValue(field, value) {
+      if (field.key === 'week') return WEEK_LABELS[value];
+      if (field.key === 'month') return MONTH_LABELS[value - 1];
+      return String(value);
+    }
+
+    function describeParsed(parsed) {
+      if (parsed.star) return parsed.step > 1 ? `每 ${parsed.step} ${parsed.unit}` : `每${parsed.unit}`;
+      const values = parsed.values;
+      if (values.length === 1) {
+        const value = describeValue(parsed, values[0]);
+        return parsed.key === 'week' || parsed.key === 'month'
+          ? value
+          : `第 ${value} ${parsed.unit}`;
+      }
+      const expectedCount = Math.floor((values.at(-1) - values[0]) / parsed.step) + 1;
+      const isRange = values.length === expectedCount &&
+        values.every((value, index) => index === 0 || value === values[index - 1] + parsed.step);
+      if (isRange) {
+        const from = describeValue(parsed, values[0]);
+        const to = describeValue(parsed, values.at(-1));
+        const range = parsed.step > 1
+          ? `${from}–${to}，每 ${parsed.step} ${parsed.unit}`
+          : `${from}–${to}`;
+        return parsed.key === 'month' || parsed.key === 'week'
+          ? range
+          : `${parsed.label} ${range}`;
+      }
+      const listed = values.map((value) => describeValue(parsed, value)).join('、');
+      return parsed.key === 'month' || parsed.key === 'week'
+        ? listed
+        : `${parsed.label} ${listed}`;
+    }
+
+    function matchDay(date, parsed) {
+      const day = parsed[FIELDS.findIndex((field) => field.key === 'day')];
+      const week = parsed[FIELDS.findIndex((field) => field.key === 'week')];
+      const dayMatch = day.values.includes(date.getDate());
+      const weekMatch = week.values.includes(date.getDay());
+      if (day.restricted && week.restricted) return dayMatch || weekMatch;
+      if (day.restricted) return dayMatch;
+      if (week.restricted) return weekMatch;
+      return true;
+    }
+
+    function nextRuns(parsed, count, from = new Date()) {
+      const minute = parsed[0];
+      const hour = parsed[1];
+      const month = parsed[3];
+      const start = new Date(from);
+      start.setSeconds(0, 0);
+      start.setMinutes(start.getMinutes() + 1);
+
+      const results = [];
+      const dayCursor = new Date(start);
+      dayCursor.setHours(0, 0, 0, 0);
+
+      for (let offset = 0; offset < 366 * 5 && results.length < count; offset++) {
+        const current = new Date(dayCursor);
+        current.setDate(dayCursor.getDate() + offset);
+        if (!month.values.includes(current.getMonth() + 1)) continue;
+        if (!matchDay(current, parsed)) continue;
+
+        for (const h of hour.values) {
+          for (const m of minute.values) {
+            const runAt = new Date(current);
+            runAt.setHours(h, m, 0, 0);
+            if (runAt < start) continue;
+            results.push(runAt);
+            if (results.length === count) return results;
+          }
+        }
+      }
+      return results;
+    }
+
+    function setMessage(text, isError = false) {
+      messageEl.textContent = text;
+      messageEl.classList.toggle('message--error', isError);
+    }
+
+    function parseAndRender() {
+      const expression = input.value.trim();
+      descriptionEl.textContent = '';
+      nextEl.textContent = '';
+      if (!expression) {
+        setMessage('请输入 Cron 表达式。', true);
+        return;
+      }
+
+      let parsed;
+      try {
+        parsed = parseCron(expression);
+      } catch (error) {
+        setMessage(error.message, true);
+        return;
+      }
+
+      descriptionEl.textContent = parsed
+        .map((field) => `${field.label}：${describeParsed(field)}`)
+        .join('\n');
+
+      const runs = nextRuns(parsed, 10);
+      nextEl.textContent = runs.length
+        ? runs.map((date) => dateFormatter.format(date)).join('\n')
+        : '未来 5 年内没有匹配的执行时间。';
+      setMessage(runs.length ? `解析成功，共列出 ${runs.length} 次执行时间。` : '表达式有效，但近期没有匹配时间。');
+    }
+
+    document.querySelector('#cron-parse').addEventListener('click', parseAndRender);
+    input.addEventListener('input', parseAndRender);
+    for (const button of document.querySelectorAll('.cron-preset')) {
+      button.addEventListener('click', () => {
+        input.value = button.dataset.cron;
+        parseAndRender();
+      });
+    }
+    document.querySelector('#cron-copy').addEventListener('click', async () => {
+      const text = [descriptionEl.textContent, nextEl.textContent].filter(Boolean).join('\n\n');
+      if (!text) return;
+      await navigator.clipboard.writeText(text);
+      setMessage('已复制。');
+    });
+
+    parseAndRender();
+  </script>
+</body>
+</html>

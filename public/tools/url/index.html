@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <title>URL 编解码 · Tools</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/style.css?v=5">
+</head>
+<body data-page="url">
+  <a class="skip-link" href="#main">跳到主要内容</a>
+  <div class="split">
+    <aside class="sidebar glass" id="site-sidebar" aria-label="侧边导航"></aside>
+    <div class="content-col">
+      <header class="toolbar glass">
+        <a class="toolbar-brand" href="/" aria-label="Tools 首页"><span class="brand-mark" aria-hidden="true">T</span><span>Tools</span></a>
+        <h1 class="toolbar-title">URL 编解码</h1>
+      </header>
+      <main class="screen" id="main">
+        <p class="page-intro">URL 在线编码与解码。组件模式转义查询参数，整串模式保留 <code>: / ? &amp; =</code> 等保留字符。</p>
+        <section class="card panel" aria-label="URL 编解码工具">
+          <div class="field-inline">
+            <div>
+              <label class="field-label" for="url-mode">模式</label>
+              <select class="field" id="url-mode">
+                <option value="component" selected>组件（encodeURIComponent）</option>
+                <option value="uri">整串（encodeURI）</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label" for="url-times">次数</label>
+              <select class="field" id="url-times">
+                <option value="1" selected>1 次</option>
+                <option value="2">2 次</option>
+                <option value="3">3 次</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="field-label" for="url-input">输入</label>
+            <textarea id="url-input" class="field field--mono" spellcheck="false" placeholder="例如：https://example.com/搜索?q=工具%20test"></textarea>
+          </div>
+          <div class="tool-actions">
+            <button class="btn btn--prominent" id="url-encode" type="button">编码</button>
+            <button class="btn btn--tinted" id="url-decode" type="button">解码</button>
+            <button class="btn btn--plain" id="url-swap" type="button">结果 → 输入</button>
+            <button class="btn btn--plain" id="url-copy" type="button">复制结果</button>
+            <button class="btn btn--plain" id="url-clear" type="button">清空</button>
+          </div>
+          <div>
+            <label class="field-label" for="url-output">输出</label>
+            <pre class="code-output" id="url-output" aria-label="URL 输出"></pre>
+          </div>
+          <p class="message" id="url-message" role="status"></p>
+        </section>
+      </main>
+      <footer class="site-footer">
+        <span>Tools</span><span aria-hidden="true">·</span><span>纯前端 · 无追踪</span>
+      </footer>
+    </div>
+  </div>
+  <nav class="tabbar glass" id="site-tabbar" aria-label="底部导航"></nav>
+  <script src="/assets/js/nav.js?v=5" type="module"></script>
+  <script type="module">
+    const input = document.querySelector('#url-input');
+    const output = document.querySelector('#url-output');
+    const message = document.querySelector('#url-message');
+    const modeSel = document.querySelector('#url-mode');
+    const timesSel = document.querySelector('#url-times');
+
+    const ENCODE = {
+      component: (s) => encodeURIComponent(s),
+      uri: (s) => encodeURI(s),
+    };
+    const DECODE = {
+      component: (s) => decodeURIComponent(s),
+      uri: (s) => decodeURI(s),
+    };
+
+    let lastDir = null;
+
+    function setOk(text) {
+      message.textContent = text || '';
+      message.classList.remove('message--error');
+    }
+    function setError(text) {
+      output.textContent = '';
+      message.textContent = text;
+      message.classList.add('message--error');
+    }
+
+    function run(dir) {
+      lastDir = dir;
+      const text = input.value;
+      if (!text) {
+        output.textContent = '';
+        setOk();
+        return;
+      }
+      const mode = modeSel.value;
+      const times = Number(timesSel.value) || 1;
+      const fn = dir === 'encode' ? ENCODE[mode] : DECODE[mode];
+      let cur = text;
+      try {
+        for (let i = 0; i < times; i++) cur = fn(cur);
+      } catch {
+        setError(dir === 'decode' ? '解码失败：不是合法的 URL 编码。' : '编码失败。');
+        return;
+      }
+      output.textContent = cur;
+      setOk();
+    }
+
+    document.querySelector('#url-encode').addEventListener('click', () => run('encode'));
+    document.querySelector('#url-decode').addEventListener('click', () => run('decode'));
+    document.querySelector('#url-swap').addEventListener('click', () => {
+      if (!output.textContent) return;
+      input.value = output.textContent;
+      run(lastDir || 'encode');
+    });
+    document.querySelector('#url-copy').addEventListener('click', async () => {
+      if (!output.textContent) return;
+      await navigator.clipboard.writeText(output.textContent);
+      setOk('已复制');
+    });
+    document.querySelector('#url-clear').addEventListener('click', () => {
+      input.value = '';
+      output.textContent = '';
+      lastDir = null;
+      setOk();
+    });
+    modeSel.addEventListener('change', () => run(lastDir || 'encode'));
+    timesSel.addEventListener('change', () => { if (lastDir) run(lastDir); });
+    input.addEventListener('input', () => { if (lastDir) run(lastDir); });
+  </script>
+</body>
+</html>

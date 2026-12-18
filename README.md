@@ -9,7 +9,7 @@
 | JSON 工具 | `/tools/json/` | 格式化、压缩、复制 |
 | Base64 | `/tools/base64/` | 编码 / 解码（支持中文，UTF-8） |
 | 时间戳 | `/tools/timestamp/` | 当前时间戳实时显示，时间戳 ↔ 日期互转 |
-| UUID | `/tools/uuid/` | 批量生成 UUID v4 |
+| Cron 表达式 | `/tools/cron/` | 校验 / 解读 Cron，计算未来执行时间 |
 | 随机字符串 | `/tools/random/` | 指定长度生成随机串，可配置大小写 / 数字 / 特殊字符 |
 | 抖音视频下载 | `/tools/douyin/` | 粘贴抖音分享链接，解析并下载无水印视频 |
 | 文本对比 | `/tools/diff/` | 按行对比两段文本，标色显示新增 / 删除 |
@@ -47,16 +47,24 @@
 ## 本地开发
 
 ```bash
-# 纯静态预览（抖音解析走代理回退）
-python3 -m http.server 4173 --directory public
-
-# 带 Pages Function 的完整预览
+# 带 Pages Function 的完整预览（/api/douyin 与线上一致）
 npx wrangler pages dev public
+
+# 纯静态预览（抖音解析走公共代理回退，稳定性取决于代理）
+python -m http.server 4173 --directory public
 ```
 
-## 部署到 Cloudflare Pages
+## 部署到 Cloudflare Pages（免费）
 
-**Git 集成（推荐）**
+**Wrangler CLI（当前使用）**
+
+```bash
+npx wrangler pages deploy public --project-name=tools --branch=main
+```
+
+线上地址：https://tools-4hs.pages.dev/ —— Pages Functions 包含在免费档（每天 10 万次请求），抖音解析接口 `/api/douyin` 就挂在这里，无需自己的服务器。
+
+**Git 集成（可选）**
 
 1. Cloudflare Dashboard → **Workers & Pages** → **Connect to Git**，选中 `mawei-service/tools`。
 2. 构建配置：
@@ -64,13 +72,6 @@ npx wrangler pages dev public
    - Build command / Deploy command：留空
    - Build output directory：`public`
 3. 保存后自动部署；推送 `main` 自动更新。仓库根目录的 `functions/` 会被自动识别为 Pages Functions。
-
-**Wrangler CLI**
-
-```bash
-npx wrangler pages deploy public --project-name=tools
-```
-
 ## 设计约定
 
 - 全站遵循 Apple Design 风格：系统字体、分组列表、Liquid Glass 导航、跟随系统的暗色模式、`prefers-reduced-motion` 支持。

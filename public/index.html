@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="部署在 Cloudflare Pages 上的纯前端工具集合：JSON、Base64、时间戳、UUID 与抖音视频下载。">
+  <meta name="description" content="纯前端工具集合：JSON、Base64、时间戳、Cron 与抖音视频下载。">
   <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <title>Tools · 纯前端工具集合</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/assets/css/style.css">
+  <link rel="stylesheet" href="/assets/css/style.css?v=5">
 </head>
 <body data-page="home">
   <a class="skip-link" href="#tools">跳到工具列表</a>
@@ -26,9 +26,9 @@
 
       <main class="screen" id="main">
         <section class="hero">
-          <p class="eyebrow">Cloudflare Pages · 纯静态站点</p>
+          <p class="eyebrow">纯静态站点</p>
           <p class="display-title">轻量工具，开箱即用</p>
-          <p class="lede">所有工具都在浏览器里运行，没有后端、没有追踪。部署在 Cloudflare Pages，也可以继续往列表里加工具。</p>
+          <p class="lede">所有工具都在浏览器里运行，没有后端、没有追踪，也可以继续往列表里加工具。</p>
         </section>
 
         <section id="tools" aria-labelledby="tools-heading">
@@ -40,13 +40,13 @@
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             <input id="tool-search" class="field" type="search" placeholder="搜索工具…" autocomplete="off">
           </label>
-          <div class="list" id="tool-grid"></div>
+          <div class="tool-grid" id="tool-grid"></div>
           <p class="empty-state" id="empty-state" hidden>没有匹配的工具。</p>
         </section>
       </main>
 
       <footer class="site-footer">
-        <span>Tools</span><span aria-hidden="true">·</span><span>由 Cloudflare Pages 提供静态托管</span>
+        <span>Tools</span><span aria-hidden="true">·</span><span>纯前端 · 无追踪</span>
       </footer>
     </div>
   </div>
@@ -54,20 +54,19 @@
   <nav class="tabbar glass" id="site-tabbar" aria-label="底部导航"></nav>
 
   <template id="tool-row-template">
-    <div class="list-row tool-row">
+    <div class="tool-card tool-row">
       <a class="row-main" href="#">
         <span class="icon-tile" aria-hidden="true"></span>
         <span class="row-text">
           <span class="row-title"></span>
           <span class="row-desc"></span>
         </span>
-        <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
       </a>
       <button class="pin-btn" type="button"></button>
     </div>
   </template>
 
-  <script src="/assets/js/nav.js" type="module"></script>
-  <script src="/assets/js/app.js" type="module"></script>
+  <script src="/assets/js/nav.js?v=5" type="module"></script>
+  <script src="/assets/js/app.js?v=5" type="module"></script>
 </body>
 </html>
