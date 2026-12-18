@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <title>随机字符串 · Tools</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/style.css">
+</head>
+<body data-page="random">
+  <a class="skip-link" href="#main">跳到主要内容</a>
+  <div class="split">
+    <aside class="sidebar glass" id="site-sidebar" aria-label="侧边导航"></aside>
+    <div class="content-col">
+      <header class="toolbar glass">
+        <a class="toolbar-brand" href="/" aria-label="Tools 首页"><span class="brand-mark" aria-hidden="true">T</span><span>Tools</span></a>
+        <h1 class="toolbar-title">随机字符串</h1>
+      </header>
+      <main class="screen" id="main">
+        <p class="page-intro">使用 crypto.getRandomValues 生成指定长度的随机字符串。</p>
+        <section class="card panel" aria-label="随机字符串工具">
+          <div>
+            <label class="field-label" for="random-length">长度</label>
+            <input id="random-length" class="field" type="number" min="1" max="512" value="16" style="max-width:160px">
+          </div>
+          <fieldset class="check-set">
+            <legend class="field-label">包含的字符</legend>
+            <div class="check-row">
+              <label class="check"><input id="set-lower" type="checkbox" checked><span>小写 a–z</span></label>
+              <label class="check"><input id="set-upper" type="checkbox" checked><span>大写 A–Z</span></label>
+              <label class="check"><input id="set-digits" type="checkbox" checked><span>数字 0–9</span></label>
+              <label class="check"><input id="set-symbols" type="checkbox" checked><span>特殊字符 !@#$…</span></label>
+            </div>
+          </fieldset>
+          <div class="tool-actions">
+            <button class="btn btn--prominent" id="generate" type="button">生成</button>
+            <button class="btn btn--plain" id="copy" type="button">复制结果</button>
+          </div>
+          <div>
+            <label class="field-label" for="random-output">结果</label>
+            <pre class="code-output" id="random-output" aria-label="随机字符串结果"></pre>
+          </div>
+          <p class="message" id="random-message" role="status"></p>
+        </section>
+      </main>
+      <footer class="site-footer">
+        <span>Tools</span><span aria-hidden="true">·</span><span>由 Cloudflare Pages 提供静态托管</span>
+      </footer>
+    </div>
+  </div>
+  <nav class="tabbar glass" id="site-tabbar" aria-label="底部导航"></nav>
+  <script src="/assets/js/nav.js" type="module"></script>
+  <script type="module">
+    const lengthInput = document.querySelector('#random-length');
+    const output = document.querySelector('#random-output');
+    const message = document.querySelector('#random-message');
+    const boxes = {
+      lower: document.querySelector('#set-lower'),
+      upper: document.querySelector('#set-upper'),
+      digits: document.querySelector('#set-digits'),
+      symbols: document.querySelector('#set-symbols'),
+    };
+
+    const SETS = {
+      lower: 'abcdefghijklmnopqrstuvwxyz',
+      upper: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
+      digits: '0123456789',
+      symbols: '!@#$%^&*()_+-=[]{};:,.?',
+    };
+
+    function setMessage(text, isError = false) {
+      message.textContent = text;
+      message.classList.toggle('message--error', isError);
+    }
+
+    function randomString(len, pool) {
+      const buf = new Uint32Array(len);
+      crypto.getRandomValues(buf);
+      let out = '';
+      for (let i = 0; i < len; i++) out += pool[buf[i] % pool.length];
+      return out;
+    }
+
+    document.querySelector('#generate').addEventListener('click', () => {
+      const len = Number(lengthInput.value);
+      if (!Number.isFinite(len) || len < 1 || len > 512) {
+        setMessage('长度需要在 1–512 之间。', true);
+        return;
+      }
+      let pool = '';
+      for (const [key, on] of Object.entries(boxes)) if (on.checked) pool += SETS[key];
+      if (!pool) {
+        setMessage('请至少选择一种字符类型。', true);
+        return;
+      }
+      output.textContent = randomString(Math.round(len), pool);
+      setMessage(`已生成 ${Math.round(len)} 个字符。`);
+    });
+
+    document.querySelector('#copy').addEventListener('click', async () => {
+      if (!output.textContent) return;
+      await navigator.clipboard.writeText(output.textContent);
+      setMessage('已复制。');
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <title>JSON 格式化 · Tools</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/style.css">
+</head>
+<body data-page="json">
+  <a class="skip-link" href="#main">跳到主要内容</a>
+  <div class="split">
+    <aside class="sidebar glass" id="site-sidebar" aria-label="侧边导航"></aside>
+    <div class="content-col">
+      <header class="toolbar glass">
+        <a class="toolbar-brand" href="/" aria-label="Tools 首页"><span class="brand-mark" aria-hidden="true">T</span><span>Tools</span></a>
+        <h1 class="toolbar-title">JSON 格式化</h1>
+      </header>
+      <main class="screen" id="main">
+        <p class="page-intro">粘贴 JSON，进行格式化、压缩或校验。</p>
+        <section class="card panel" aria-label="JSON 工具">
+          <div>
+            <label class="field-label" for="json-input">输入</label>
+            <textarea id="json-input" class="field field--mono" spellcheck="false" placeholder='{"name":"tools"}'></textarea>
+          </div>
+          <div class="tool-actions">
+            <button class="btn btn--prominent" id="format" type="button">格式化</button>
+            <button class="btn btn--tinted" id="compress" type="button">压缩</button>
+            <button class="btn btn--plain" id="copy" type="button">复制结果</button>
+          </div>
+          <div>
+            <label class="field-label" for="json-output">输出</label>
+            <pre class="code-output" id="json-output" aria-label="JSON 输出"></pre>
+          </div>
+          <p class="message" id="json-message" role="status"></p>
+        </section>
+      </main>
+      <footer class="site-footer">
+        <span>Tools</span><span aria-hidden="true">·</span><span>由 Cloudflare Pages 提供静态托管</span>
+      </footer>
+    </div>
+  </div>
+  <nav class="tabbar glass" id="site-tabbar" aria-label="底部导航"></nav>
+  <script src="/assets/js/nav.js" type="module"></script>
+  <script type="module">
+    const input = document.querySelector('#json-input');
+    const output = document.querySelector('#json-output');
+    const message = document.querySelector('#json-message');
+
+    function run(space) {
+      try {
+        output.textContent = JSON.stringify(JSON.parse(input.value), null, space);
+        message.textContent = '';
+        message.classList.remove('message--error');
+      } catch (error) {
+        output.textContent = '';
+        message.textContent = error.message;
+        message.classList.add('message--error');
+      }
+    }
+
+    document.querySelector('#format').addEventListener('click', () => run(2));
+    document.querySelector('#compress').addEventListener('click', () => run(0));
+    document.querySelector('#copy').addEventListener('click', async () => {
+      if (!output.textContent) return;
+      await navigator.clipboard.writeText(output.textContent);
+      message.textContent = '已复制';
+      message.classList.remove('message--error');
+    });
+  </script>
+</body>
+</html>

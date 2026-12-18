@@ -1,0 +1,73 @@
+/*
+ * Shared navigation for the Tools site.
+ * Renders the sidebar (>= 900 px) and the bottom tab bar (narrow layouts).
+ * Icons are inline SVG in the Feather/Lucide style (stroke 1.75, no external files).
+ */
+
+const PATHS = {
+  home: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
+  braces: '<path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"/><path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"/>',
+  code: '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+  hash: '<line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/>',
+  video: '<path d="m22 8-6 4 6 4V8Z"/><rect x="2" y="6" width="14" height="12" rx="2"/>',
+  xml: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="m9.5 12.5-2 2 2 2"/><path d="m14.5 12.5 2 2-2 2"/>',
+  shuffle: '<polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/>',
+  columns: '<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="3" x2="12" y2="21"/>',
+  pin: '<path d="M12 17v5"/><path d="M9 10.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.2V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.8a2 2 0 0 0-1.1-1.8l-1.8-.9A2 2 0 0 1 15 10.8V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1z"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+  search: '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+  chevron: '<polyline points="9 18 15 12 9 6"/>',
+  external: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>',
+};
+
+export const NAV = [
+  { id: 'home', label: '首页', href: '/', icon: 'home' },
+  { id: 'json', label: 'JSON', href: '/tools/json/', icon: 'braces' },
+  { id: 'xml', label: 'XML', href: '/tools/xml/', icon: 'xml' },
+  { id: 'base64', label: 'Base64', href: '/tools/base64/', icon: 'code' },
+  { id: 'timestamp', label: '时间戳', href: '/tools/timestamp/', icon: 'clock' },
+  { id: 'uuid', label: 'UUID', href: '/tools/uuid/', icon: 'hash' },
+  { id: 'random', label: '随机串', href: '/tools/random/', icon: 'shuffle' },
+  { id: 'douyin', label: '抖音', href: '/tools/douyin/', icon: 'video' },
+  { id: 'diff', label: '对比', href: '/tools/diff/', icon: 'columns' },
+];
+
+export function iconSvg(name) {
+  return `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${PATHS[name] || ''}</svg>`;
+}
+
+function isActive(item) {
+  const page = document.body.dataset.page;
+  if (item.id === 'home') return page === 'home';
+  return page === item.id;
+}
+
+function renderSidebar() {
+  const root = document.querySelector('#site-sidebar');
+  if (!root) return;
+  const items = NAV.map((item) => `
+    <a class="sidebar-item" href="${item.href}" aria-label="${item.label}"${isActive(item) ? ' aria-current="page"' : ''}>
+      ${iconSvg(item.icon)}<span>${item.label}</span>
+    </a>`).join('');
+  root.innerHTML = `
+    <a class="brand" href="/" aria-label="Tools 首页">
+      <span class="brand-mark" aria-hidden="true">T</span>
+      <span class="brand-name"><strong>Tools</strong><small>纯前端工具合集</small></span>
+    </a>
+    <div class="list-section-header" id="sidebar-nav-label">工具</div>
+    <nav aria-labelledby="sidebar-nav-label">${items}</nav>
+    <div class="sidebar-footer">Cloudflare Pages<br>纯静态部署</div>`;
+}
+
+function renderTabbar() {
+  const root = document.querySelector('#site-tabbar');
+  if (!root) return;
+  root.innerHTML = NAV.map((item) => `
+    <a class="tab" href="${item.href}" aria-label="${item.label}"${isActive(item) ? ' aria-current="page"' : ''}>
+      ${iconSvg(item.icon)}<span>${item.label}</span>
+    </a>`).join('');
+}
+
+renderSidebar();
+renderTabbar();

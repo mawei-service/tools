@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <title>Base64 编解码 · Tools</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/style.css">
+</head>
+<body data-page="base64">
+  <a class="skip-link" href="#main">跳到主要内容</a>
+  <div class="split">
+    <aside class="sidebar glass" id="site-sidebar" aria-label="侧边导航"></aside>
+    <div class="content-col">
+      <header class="toolbar glass">
+        <a class="toolbar-brand" href="/" aria-label="Tools 首页"><span class="brand-mark" aria-hidden="true">T</span><span>Tools</span></a>
+        <h1 class="toolbar-title">Base64 编解码</h1>
+      </header>
+      <main class="screen" id="main">
+        <p class="page-intro">支持中英文文本的 Base64 编码与解码。</p>
+        <section class="card panel" aria-label="Base64 工具">
+          <div>
+            <label class="field-label" for="base64-input">输入</label>
+            <textarea id="base64-input" class="field field--mono" spellcheck="false" placeholder="输入文本或 Base64"></textarea>
+          </div>
+          <div class="tool-actions">
+            <button class="btn btn--prominent" id="encode" type="button">编码</button>
+            <button class="btn btn--tinted" id="decode" type="button">解码</button>
+            <button class="btn btn--plain" id="copy" type="button">复制结果</button>
+          </div>
+          <div>
+            <label class="field-label" for="base64-output">输出</label>
+            <pre class="code-output" id="base64-output" aria-label="Base64 输出"></pre>
+          </div>
+          <p class="message" id="base64-message" role="status"></p>
+        </section>
+      </main>
+      <footer class="site-footer">
+        <span>Tools</span><span aria-hidden="true">·</span><span>由 Cloudflare Pages 提供静态托管</span>
+      </footer>
+    </div>
+  </div>
+  <nav class="tabbar glass" id="site-tabbar" aria-label="底部导航"></nav>
+  <script src="/assets/js/nav.js" type="module"></script>
+  <script type="module">
+    const input = document.querySelector('#base64-input');
+    const output = document.querySelector('#base64-output');
+    const message = document.querySelector('#base64-message');
+
+    function setError(text) {
+      output.textContent = '';
+      message.textContent = text;
+      message.classList.add('message--error');
+    }
+    function setOk(text) {
+      message.textContent = text || '';
+      message.classList.remove('message--error');
+    }
+
+    function encode() {
+      const bytes = new TextEncoder().encode(input.value);
+      output.textContent = btoa(String.fromCharCode(...bytes));
+      setOk();
+    }
+
+    function decode() {
+      try {
+        const binary = atob(input.value.trim());
+        const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+        output.textContent = new TextDecoder().decode(bytes);
+        setOk();
+      } catch {
+        setError('Base64 格式无效');
+      }
+    }
+
+    document.querySelector('#encode').addEventListener('click', encode);
+    document.querySelector('#decode').addEventListener('click', decode);
+    document.querySelector('#copy').addEventListener('click', async () => {
+      if (!output.textContent) return;
+      await navigator.clipboard.writeText(output.textContent);
+      setOk('已复制');
+    });
+  </script>
+</body>
+</html>

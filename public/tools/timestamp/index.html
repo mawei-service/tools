@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <title>Unix 时间戳 · Tools</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/style.css">
+</head>
+<body data-page="timestamp">
+  <a class="skip-link" href="#main">跳到主要内容</a>
+  <div class="split">
+    <aside class="sidebar glass" id="site-sidebar" aria-label="侧边导航"></aside>
+    <div class="content-col">
+      <header class="toolbar glass">
+        <a class="toolbar-brand" href="/" aria-label="Tools 首页"><span class="brand-mark" aria-hidden="true">T</span><span>Tools</span></a>
+        <h1 class="toolbar-title">Unix 时间戳</h1>
+      </header>
+      <main class="screen" id="main">
+        <p class="page-intro">自动识别 10 位秒级或 13 位毫秒级时间戳。</p>
+        <section class="card panel" aria-label="时间戳工具">
+          <div>
+            <label class="field-label" for="now">当前时间戳</label>
+            <pre class="code-output" id="now" aria-label="当前时间戳"></pre>
+          </div>
+          <div>
+            <label class="field-label" for="timestamp-input">时间戳</label>
+            <input id="timestamp-input" class="field field--mono" inputmode="numeric" placeholder="例如 1766044800 或 1766044800000">
+          </div>
+          <div class="tool-actions">
+            <button class="btn btn--prominent" id="convert" type="button">转换</button>
+            <button class="btn btn--plain" id="copy" type="button">复制结果</button>
+          </div>
+          <div>
+            <label class="field-label" for="timestamp-output">本地时间</label>
+            <pre class="code-output" id="timestamp-output" aria-label="转换结果"></pre>
+          </div>
+          <p class="message" id="timestamp-message" role="status"></p>
+        </section>
+      </main>
+      <footer class="site-footer">
+        <span>Tools</span><span aria-hidden="true">·</span><span>由 Cloudflare Pages 提供静态托管</span>
+      </footer>
+    </div>
+  </div>
+  <nav class="tabbar glass" id="site-tabbar" aria-label="底部导航"></nav>
+  <script src="/assets/js/nav.js" type="module"></script>
+  <script type="module">
+    const now = document.querySelector('#now');
+    const input = document.querySelector('#timestamp-input');
+    const output = document.querySelector('#timestamp-output');
+    const message = document.querySelector('#timestamp-message');
+
+    function tick() {
+      const seconds = Math.floor(Date.now() / 1000);
+      now.textContent = `${seconds * 1000} ms\n${seconds} s`;
+    }
+
+    function convert() {
+      const raw = input.value.trim();
+      const value = Number(raw);
+      if (!raw || !Number.isFinite(value)) {
+        output.textContent = '';
+        message.textContent = '请输入数字时间戳';
+        message.classList.add('message--error');
+        return;
+      }
+      const milliseconds = raw.length === 10 ? value * 1000 : value;
+      const date = new Date(milliseconds);
+      if (Number.isNaN(date.getTime())) {
+        output.textContent = '';
+        message.textContent = '时间戳无效';
+        message.classList.add('message--error');
+        return;
+      }
+      output.textContent = date.toLocaleString('zh-CN', { hour12: false });
+      message.textContent = '';
+      message.classList.remove('message--error');
+    }
+
+    document.querySelector('#convert').addEventListener('click', convert);
+    document.querySelector('#copy').addEventListener('click', async () => {
+      if (!output.textContent) return;
+      await navigator.clipboard.writeText(output.textContent);
+      message.textContent = '已复制';
+      message.classList.remove('message--error');
+    });
+
+    tick();
+    setInterval(tick, 1000);
+  </script>
+</body>
+</html>

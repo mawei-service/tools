@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <title>XML 格式化 · Tools</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/style.css">
+</head>
+<body data-page="xml">
+  <a class="skip-link" href="#main">跳到主要内容</a>
+  <div class="split">
+    <aside class="sidebar glass" id="site-sidebar" aria-label="侧边导航"></aside>
+    <div class="content-col">
+      <header class="toolbar glass">
+        <a class="toolbar-brand" href="/" aria-label="Tools 首页"><span class="brand-mark" aria-hidden="true">T</span><span>Tools</span></a>
+        <h1 class="toolbar-title">XML 格式化</h1>
+      </header>
+      <main class="screen" id="main">
+        <p class="page-intro">粘贴 XML，进行格式化、校验或压缩。全部在浏览器里完成。</p>
+        <section class="card panel" aria-label="XML 工具">
+          <div>
+            <label class="field-label" for="xml-input">输入</label>
+            <textarea id="xml-input" class="field field--mono" spellcheck="false" placeholder="&lt;note id=&quot;1&quot;&gt;&lt;title&gt;Hello&lt;/title&gt;&lt;/note&gt;"></textarea>
+          </div>
+          <div class="tool-actions">
+            <button class="btn btn--prominent" id="format" type="button">格式化</button>
+            <button class="btn btn--tinted" id="validate" type="button">校验</button>
+            <button class="btn btn--plain" id="compress" type="button">压缩</button>
+            <button class="btn btn--plain" id="copy" type="button">复制结果</button>
+          </div>
+          <div>
+            <label class="field-label" for="xml-output">输出</label>
+            <pre class="code-output" id="xml-output" aria-label="XML 输出"></pre>
+          </div>
+          <p class="message" id="xml-message" role="status"></p>
+        </section>
+      </main>
+      <footer class="site-footer">
+        <span>Tools</span><span aria-hidden="true">·</span><span>由 Cloudflare Pages 提供静态托管</span>
+      </footer>
+    </div>
+  </div>
+  <nav class="tabbar glass" id="site-tabbar" aria-label="底部导航"></nav>
+  <script src="/assets/js/nav.js" type="module"></script>
+  <script type="module">
+    const input = document.querySelector('#xml-input');
+    const output = document.querySelector('#xml-output');
+    const message = document.querySelector('#xml-message');
+
+    function setMessage(text, isError = false) {
+      message.textContent = text;
+      message.classList.toggle('message--error', isError);
+    }
+
+    function escapeText(value) {
+      return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function escapeAttr(value) {
+      return escapeText(value).replace(/"/g, '&quot;');
+    }
+
+    function cleanParserError(raw) {
+      const text = raw.replace(/^This page contains the following errors:\s*/i, '').trim();
+      const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+      const errorLine = lines.find((l) => /^error on line \d+ at column \d+:/i.test(l)) || lines[0] || text;
+      const match = errorLine.match(/^error on line (\d+) at column (\d+):\s*([\s\S]*)$/i);
+      if (match) return `第 ${match[1]} 行第 ${match[2]} 列：${match[3]}`.slice(0, 200);
+      return errorLine.slice(0, 200);
+    }
+
+    function parseXml(text) {
+      const doc = new DOMParser().parseFromString(text, 'application/xml');
+      const error = doc.querySelector('parsererror');
+      if (error) throw new Error(cleanParserError((error.textContent || '').trim()));
+      const declaration = text.match(/^\s*(<\?xml[^>]*\?>)/);
+      if (declaration) doc.__xmlDeclaration = declaration[1];
+      return doc;
+    }
+
+    /* Serialize a whole document: its top-level nodes (doctype, PI, root).
+       The <?xml ?> declaration is not a DOM node, so carry it over separately. */
+    function serializeDocument(doc, indent, compress) {
+      const body = Array.from(doc.childNodes)
+        .map((node) => serializeNode(node, 0, indent, compress))
+        .filter(Boolean)
+        .join(compress ? '' : '\n');
+      const declaration = (doc.__xmlDeclaration || '').trim();
+      return declaration ? declaration + (compress ? '' : '\n') + body : body;
+    }
+
+    /* Walk the parsed DOM and rebuild it with (or without) indentation. */
+    function serializeNode(node, depth, indent, compress) {
+      const pad = compress ? '' : indent.repeat(depth);
+      switch (node.nodeType) {
+        case 3: { // text
+          const text = node.nodeValue.replace(/\s+/g, ' ').trim();
+          return text ? pad + escapeText(text) : '';
+        }
+        case 4: // CDATA
+          return pad + '<![CDATA[' + node.nodeValue + ']]>';
+        case 7: // processing instruction
+          return pad + '<?' + node.target + (node.nodeValue ? ' ' + node.nodeValue : '') + '?>';
+        case 8: // comment
+          return pad + '<!--' + node.nodeValue + '-->';
+        case 10: // doctype
+          return pad + '<!DOCTYPE ' + node.name +
+            (node.publicId ? ` PUBLIC "${node.publicId}"` : '') +
+            (node.systemId ? ` "${node.systemId}"` : '') + '>';
+        case 1: { // element
+          const attrs = Array.from(node.attributes, (a) => ` ${a.name}="${escapeAttr(a.value)}"`).join('');
+          const open = `${pad}<${node.nodeName}${attrs}`;
+          const kids = Array.from(node.childNodes)
+            .filter((k) => !(k.nodeType === 3 && !k.nodeValue.trim()))
+            .map((k) => serializeNode(k, depth + 1, indent, compress))
+            .filter(Boolean);
+          if (!kids.length) return `${open}/>`;
+          const allText = Array.from(node.childNodes)
+            .filter((k) => !(k.nodeType === 3 && !k.nodeValue.trim()))
+            .every((k) => k.nodeType === 3);
+          if (allText) {
+            const text = Array.from(node.childNodes)
+              .filter((k) => k.nodeType === 3)
+              .map((k) => k.nodeValue.replace(/\s+/g, ' ').trim())
+              .filter(Boolean)
+              .join(' ');
+            return `${open}>${escapeText(text)}</${node.nodeName}>`;
+          }
+          if (compress) {
+            return `${open}>${kids.join('')}</${node.nodeName}>`;
+          }
+          return `${open}>\n${kids.join('\n')}\n${indent.repeat(depth)}</${node.nodeName}>`;
+        }
+        default:
+          return '';
+      }
+    }
+
+    function requireDoc() {
+      const text = input.value.trim();
+      if (!text) {
+        setMessage('请粘贴 XML 内容。', true);
+        return null;
+      }
+      try {
+        return parseXml(text);
+      } catch (error) {
+        output.textContent = '';
+        setMessage(error.message, true);
+        return null;
+      }
+    }
+
+    document.querySelector('#format').addEventListener('click', () => {
+      const doc = requireDoc();
+      if (!doc) return;
+      output.textContent = serializeDocument(doc, '  ', false);
+      setMessage('XML 有效，已格式化。');
+    });
+
+    document.querySelector('#validate').addEventListener('click', () => {
+      const doc = requireDoc();
+      if (!doc) return;
+      const count = doc.getElementsByTagName('*').length;
+      const root = doc.documentElement ? doc.documentElement.nodeName : '';
+      setMessage(`XML 有效 · 根元素 <${root}> · 共 ${count} 个元素。`);
+    });
+
+    document.querySelector('#compress').addEventListener('click', () => {
+      const doc = requireDoc();
+      if (!doc) return;
+      output.textContent = serializeDocument(doc, '  ', true);
+      setMessage('已压缩。');
+    });
+
+    document.querySelector('#copy').addEventListener('click', async () => {
+      if (!output.textContent) return;
+      await navigator.clipboard.writeText(output.textContent);
+      setMessage('已复制。');
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,135 @@
+import { iconSvg } from './nav.js';
+
+const tools = [
+  {
+    title: 'JSON 格式化',
+    description: '格式化、压缩和校验 JSON 数据。',
+    icon: 'braces',
+    tint: 'tint-blue',
+    href: '/tools/json/',
+  },
+  {
+    title: 'XML 格式化',
+    description: '格式化、校验和压缩 XML 文档。',
+    icon: 'xml',
+    tint: 'tint-teal',
+    href: '/tools/xml/',
+  },
+  {
+    title: 'Base64 编解码',
+    description: '在文本和 Base64 之间快速转换。',
+    icon: 'code',
+    tint: 'tint-green',
+    href: '/tools/base64/',
+  },
+  {
+    title: 'Unix 时间戳',
+    description: '查看和转换秒级、毫秒级时间戳。',
+    icon: 'clock',
+    tint: 'tint-orange',
+    href: '/tools/timestamp/',
+  },
+  {
+    title: 'UUID 生成',
+    description: '批量生成随机的 UUID v4。',
+    icon: 'hash',
+    tint: 'tint-purple',
+    href: '/tools/uuid/',
+  },
+  {
+    title: '随机字符串',
+    description: '生成指定长度的随机字符串，可配置字符类型。',
+    icon: 'shuffle',
+    tint: 'tint-indigo',
+    href: '/tools/random/',
+  },
+  {
+    title: '抖音视频下载',
+    description: '粘贴抖音分享链接，解析并下载视频。',
+    icon: 'video',
+    tint: 'tint-pink',
+    href: '/tools/douyin/',
+  },
+  {
+    title: '文本对比',
+    description: '按行对比两段文本，标色显示差异。',
+    icon: 'columns',
+    tint: 'tint-cyan',
+    href: '/tools/diff/',
+  },
+];
+
+const grid = document.querySelector('#tool-grid');
+const template = document.querySelector('#tool-row-template');
+const search = document.querySelector('#tool-search');
+const emptyState = document.querySelector('#empty-state');
+
+/* ---------- pinned (收藏/置顶) tools ---------- */
+const PIN_KEY = 'tools:pinned';
+
+function loadPinned() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PIN_KEY) || '[]');
+    return new Set(Array.isArray(raw) ? raw : []);
+  } catch {
+    return new Set();
+  }
+}
+
+const pinned = loadPinned();
+
+function savePinned() {
+  try {
+    localStorage.setItem(PIN_KEY, JSON.stringify([...pinned]));
+  } catch { /* private mode etc. */ }
+}
+
+function togglePin(href) {
+  if (pinned.has(href)) pinned.delete(href);
+  else pinned.add(href);
+  savePinned();
+  renderTools(search.value);
+}
+
+function renderTools(query = '') {
+  const keyword = query.trim().toLowerCase();
+  const matched = tools.filter((tool) =>
+    !keyword ||
+    tool.title.toLowerCase().includes(keyword) ||
+    tool.description.toLowerCase().includes(keyword)
+  );
+  // Pinned tools first; stable sort keeps the original order inside groups.
+  matched.sort((a, b) => (pinned.has(b.href) ? 1 : 0) - (pinned.has(a.href) ? 1 : 0));
+
+  grid.replaceChildren();
+
+  for (const tool of matched) {
+    const node = template.content.cloneNode(true);
+    const row = node.querySelector('.tool-row');
+    const link = row.querySelector('.row-main');
+    link.href = tool.href;
+    const tile = node.querySelector('.icon-tile');
+    tile.classList.add(tool.tint);
+    tile.innerHTML = iconSvg(tool.icon);
+    node.querySelector('.row-title').textContent = tool.title;
+    node.querySelector('.row-desc').textContent = tool.description;
+
+    const pinBtn = row.querySelector('.pin-btn');
+    const isPinned = pinned.has(tool.href);
+    pinBtn.setAttribute('aria-pressed', String(isPinned));
+    pinBtn.setAttribute('aria-label', isPinned ? `取消置顶：${tool.title}` : `置顶：${tool.title}`);
+    pinBtn.classList.toggle('pin-btn--on', isPinned);
+    pinBtn.innerHTML = iconSvg('pin');
+    pinBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      togglePin(tool.href);
+    });
+
+    grid.append(node);
+  }
+
+  emptyState.hidden = matched.length > 0;
+}
+
+search.addEventListener('input', (event) => renderTools(event.target.value));
+renderTools();

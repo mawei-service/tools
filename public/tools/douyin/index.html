@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <title>抖音视频下载 · Tools</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/style.css">
+</head>
+<body data-page="douyin">
+  <a class="skip-link" href="#main">跳到主要内容</a>
+  <div class="split">
+    <aside class="sidebar glass" id="site-sidebar" aria-label="侧边导航"></aside>
+    <div class="content-col">
+      <header class="toolbar glass">
+        <a class="toolbar-brand" href="/" aria-label="Tools 首页"><span class="brand-mark" aria-hidden="true">T</span><span>Tools</span></a>
+        <h1 class="toolbar-title">抖音视频下载</h1>
+      </header>
+      <main class="screen" id="main">
+        <p class="page-intro">粘贴抖音分享链接或整段口令，解析出视频后可直接预览、下载。</p>
+        <section class="card panel" aria-label="抖音解析">
+          <div>
+            <label class="field-label" for="douyin-input">分享链接</label>
+            <textarea id="douyin-input" class="field" rows="3" placeholder="例如：7.43 复制打开抖音，看看【xx的作品】https://v.douyin.com/iXXXXX/ …"></textarea>
+          </div>
+          <div class="tool-actions">
+            <button class="btn btn--prominent" id="douyin-parse" type="button">解析</button>
+            <button class="btn btn--plain" id="douyin-clear" type="button">清空</button>
+          </div>
+          <p class="message" id="douyin-message" role="status"></p>
+        </section>
+
+        <section class="card result" id="douyin-result" hidden aria-label="解析结果">
+          <video id="douyin-video" controls playsinline preload="metadata"></video>
+          <div>
+            <h2 class="result-title" id="douyin-title"></h2>
+            <p class="result-meta" id="douyin-meta"></p>
+            <p class="result-stats" id="douyin-stats"></p>
+          </div>
+          <div class="tool-actions">
+            <button class="btn btn--prominent" id="douyin-download" type="button">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              下载视频
+            </button>
+            <a class="btn btn--tinted" id="douyin-open" target="_blank" rel="noreferrer">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+              在抖音打开
+            </a>
+          </div>
+          <p class="message" id="douyin-dl-message" role="status"></p>
+        </section>
+      </main>
+      <footer class="site-footer">
+        <span>Tools</span><span aria-hidden="true">·</span><span>由 Cloudflare Pages 提供静态托管</span>
+      </footer>
+    </div>
+  </div>
+  <nav class="tabbar glass" id="site-tabbar" aria-label="底部导航"></nav>
+  <script src="/assets/js/nav.js" type="module"></script>
+  <script src="/assets/js/douyin.js" type="module"></script>
+</body>
+</html>
