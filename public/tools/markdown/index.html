@@ -37,7 +37,7 @@
 
     .md-editor {
       width: 100%;
-      min-height: 420px;
+      min-height: max(420px, 60vh);
       resize: vertical;
       font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
       font-size: var(--text-footnote);
@@ -565,12 +565,20 @@
       stats.textContent = chars + ' 字符 · ' + lines + ' 行';
     }
 
+    /* 源文框随内容自动增高，保底 60% 视口高度 */
+    function autoGrowEditor() {
+      const min = Math.max(420, Math.round(window.innerHeight * 0.6));
+      input.style.height = 'auto';
+      input.style.height = Math.max(input.scrollHeight, min) + 'px';
+    }
+
     let renderTimer = 0;
     function scheduleRender() {
       clearTimeout(renderTimer);
       renderTimer = setTimeout(() => {
         preview.innerHTML = renderMarkdown(input.value);
         updateStats();
+        autoGrowEditor();
       }, 120);
     }
 
@@ -664,6 +672,7 @@
 
     preview.innerHTML = renderMarkdown(input.value);
     updateStats();
+    autoGrowEditor();
   </script>
 </body>
 </html>
