@@ -86,13 +86,6 @@ const tools = [
     href: '/tools/markdown/',
   },
   {
-    title: '计算器与单位换算',
-    description: '基础计算、长度、重量、温度、字节与常用汇率换算。',
-    icon: 'calculator',
-    tint: 'tint-orange',
-    href: '/tools/calc/',
-  },
-  {
     title: '抖音视频下载',
     description: '粘贴抖音分享链接，解析并下载视频。',
     icon: 'video',
