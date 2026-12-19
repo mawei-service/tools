@@ -361,7 +361,8 @@ async function download() {
   const fallback = defaultFilename(current);
   const base = safeFilename(filenameInput.value, fallback);
   filenameInput.value = base;
-  const name = `${base}.mp4`;
+  const name = /\.mp4$/i.test(base) ? base : `${base}.mp4`;
+  const encodedName = encodeURIComponent(name);
 
   downloadBtn.disabled = true;
   try {
@@ -369,7 +370,7 @@ async function download() {
       const source = list[i];
       dlMessage.textContent = i === 0 ? '准备下载…' : `切换线路 ${i + 1} 重试…`;
       /* Same-origin proxy => `download` attribute works, no new tab. */
-      const proxy = `/api/douyin/video?u=${encodeURIComponent(source)}`;
+      const proxy = `/api/douyin/video?u=${encodeURIComponent(source)}&name=${encodedName}`;
       if (await probeUrl(proxy)) {
         const link = document.createElement('a');
         link.href = proxy;

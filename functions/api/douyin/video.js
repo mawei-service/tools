@@ -32,6 +32,14 @@ function respond(status, body, headers) {
 export async function onRequestGet({ request }) {
   const url = new URL(request.url);
   const target = url.searchParams.get('u') || '';
+  const requestedName = url.searchParams.get('name') || 'douyin.mp4';
+  const filename = (requestedName
+    .replace(/[\\/:*?"<>|\r\n]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 100) || 'douyin.mp4');
+  const name = /\.mp4$/i.test(filename) ? filename : `${filename}.mp4`;
+  const asciiFilename = name.replace(/[^\x20-\x7E]/g, '_').replace(/["\\]/g, '_') || 'douyin.mp4';
 
   let upstream;
   try {
@@ -62,7 +70,10 @@ export async function onRequestGet({ request }) {
   if (contentRange) out.set('content-range', contentRange);
   out.set('accept-ranges', 'bytes');
   out.set('cache-control', 'public, max-age=300');
-  out.set('content-disposition', 'attachment; filename="douyin.mp4"');
+  out.set(
+    'content-disposition',
+    `attachment; filename="${asciiFilename}"; filename*=UTF-8''${encodeURIComponent(name)}`
+  );
 
   return new Response(res.body, {
     status: res.status,
