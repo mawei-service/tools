@@ -23,6 +23,7 @@ const metaEl = document.querySelector('#douyin-meta');
 const statsEl = document.querySelector('#douyin-stats');
 const openLink = document.querySelector('#douyin-open');
 const downloadBtn = document.querySelector('#douyin-download');
+const filenameInput = document.querySelector('#douyin-filename');
 const dlMessage = document.querySelector('#douyin-dl-message');
 
 const PROXIES = [
@@ -242,6 +243,22 @@ function setMessage(text, isError = false) {
   message.classList.toggle('message--error', isError);
 }
 
+function defaultFilename(info) {
+  return (info.desc || (info.id ? `抖音视频 ${info.id}` : '') || 'douyin')
+    .replace(/[\\/:*?"<>|\r\n]+/g, ' ')
+    .trim()
+    .slice(0, 100);
+}
+
+function safeFilename(name, fallback) {
+  const cleaned = name
+    .replace(/[\\/:*?"<>|\r\n]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 100);
+  return cleaned || fallback;
+}
+
 function render(info) {
   current = info;
   const list = (info.candidates && info.candidates.length)
@@ -261,6 +278,7 @@ function render(info) {
   }
 
   titleEl.textContent = info.desc || `抖音视频 ${info.id}`;
+  filenameInput.value = defaultFilename(info);
 
   const metaParts = [];
   if (info.author) metaParts.push(`@${info.author}`);
@@ -340,8 +358,10 @@ async function download() {
     : [current.playUrl || current.playWmUrl].filter(Boolean);
   if (!list.length) return;
 
-  const name =
-    `${(current.desc || current.id || 'douyin').replace(/[\\/:*?"<>|\r\n]+/g, ' ').trim().slice(0, 40) || 'douyin'}.mp4`;
+  const fallback = defaultFilename(current);
+  const base = safeFilename(filenameInput.value, fallback);
+  filenameInput.value = base;
+  const name = `${base}.mp4`;
 
   downloadBtn.disabled = true;
   try {
@@ -369,6 +389,12 @@ async function download() {
 }
 
 parseBtn.addEventListener('click', parse);
+filenameInput.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    void download();
+  }
+});
 clearBtn.addEventListener('click', () => {
   input.value = '';
   setMessage('');

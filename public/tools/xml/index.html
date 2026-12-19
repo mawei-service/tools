@@ -63,19 +63,61 @@
       return escapeText(value).replace(/"/g, '&quot;');
     }
 
-    function cleanParserError(raw) {
+    function parseParserError(raw) {
       const text = raw.replace(/^This page contains the following errors:\s*/i, '').trim();
       const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
       const errorLine = lines.find((l) => /^error on line \d+ at column \d+:/i.test(l)) || lines[0] || text;
       const match = errorLine.match(/^error on line (\d+) at column (\d+):\s*([\s\S]*)$/i);
-      if (match) return `第 ${match[1]} 行第 ${match[2]} 列：${match[3]}`.slice(0, 200);
-      return errorLine.slice(0, 200);
+      if (!match) return { message: errorLine.slice(0, 200), line: 0, column: 0 };
+      const detail = match[3]
+        .split('\n')[0]
+        .replace(/Below is a rendering of the page up to the first error\.\s*/i, '')
+        .trim();
+      return {
+        message: `第 ${match[1]} 行第 ${match[2]} 列：${detail}`.slice(0, 200),
+        line: Number(match[1]),
+        column: Number(match[2]),
+      };
+    }
+
+    function sourceExcerpt(text, line, column) {
+      if (!line || !column) return '';
+      const lines = text.split(/\r?\n/);
+      if (line > lines.length) return '';
+      const lineText = lines[line - 1].replace(/\t/g, '  ');
+      const gutter = String(lines.length).length;
+      const pointer = column > lineText.length ? lineText.length + 1 : column;
+      const context = [
+        `第 ${line} 行附近：`,
+        '',
+      ];
+      if (line > 1) {
+        context.push(`${String(line - 1).padStart(gutter, ' ')} │ ${lines[line - 2]}`);
+      }
+      context.push(
+        `${String(line).padStart(gutter, ' ')} │ ${lineText}`,
+        `${' '.repeat(gutter + 3 + pointer - 1)}^`,
+      );
+      return context.join('\n');
+    }
+
+    function showParseError(text, error) {
+      const excerpt = sourceExcerpt(text, error.line, error.column);
+      output.textContent = excerpt
+        ? `${error.message}\n\n${excerpt}`
+        : error.message;
     }
 
     function parseXml(text) {
       const doc = new DOMParser().parseFromString(text, 'application/xml');
       const error = doc.querySelector('parsererror');
-      if (error) throw new Error(cleanParserError((error.textContent || '').trim()));
+      if (error) {
+        const parsed = parseParserError((error.textContent || '').trim());
+        throw Object.assign(new Error(parsed.message), {
+          line: parsed.line,
+          column: parsed.column,
+        });
+      }
       const declaration = text.match(/^\s*(<\?xml[^>]*\?>)/);
       if (declaration) doc.__xmlDeclaration = declaration[1];
       return doc;
@@ -142,13 +184,16 @@
     function requireDoc() {
       const text = input.value.trim();
       if (!text) {
+        output.textContent = '';
         setMessage('请粘贴 XML 内容。', true);
         return null;
       }
       try {
-        return parseXml(text);
-      } catch (error) {
+        const doc = parseXml(text);
         output.textContent = '';
+        return doc;
+      } catch (error) {
+        showParseError(input.value.trim(), error);
         setMessage(error.message, true);
         return null;
       }
