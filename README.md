@@ -17,6 +17,7 @@
 | 文本分析 | `/tools/text/` | 字符 / 中文 / 行数统计、词频、去重与排序 |
 | 二维码工具 | `/tools/qr/` | 生成带 Logo 二维码，或上传图片解析内容 |
 | Markdown 预览 | `/tools/markdown/` | 实时渲染 Markdown，导出 HTML |
+| 单位换算 | `/tools/calc/` | 长度 / 重量 / 温度 / 字节与常用汇率换算 |
 | IP 与 DNS 查询 | `/tools/ip/` | 访问者出口 IP、地理位置与域名 DNS 解析记录 |
 
 ## 项目结构
