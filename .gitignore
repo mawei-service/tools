@@ -4,4 +4,7 @@ dist/
 .dev.vars
 .wrangler/
 .idea/
-.tmp-*.mjs
+.tmp-*
+.tmp/*
+!.tmp/.gitkeep
+*.log
