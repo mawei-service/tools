@@ -1,1363 +1,1849 @@
-<!DOCTYPE html>
-<html lang="zh-CN"><head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>文本对比 · Tools</title>
-<meta name="theme-color" content="#070a10">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-    <meta name="description" content="本工具可以方便大家快速对比两个文本文件中的不同之处，可以自动对两段文本比较，标注不同之处，结果清晰明了，可快速替换差异内容并将结果直接下载。">
-    <meta name="keywords" content="在线文本差异对比,文本对比,文本比较,文本比较工具,代码差异对比,内容差异对比">
-<style>
-:root{
-  --bg:#070a10;
-  --bg-2:#0a0f17;
-  --panel:#0d1219;
-  --panel-2:#0f1620;
-  --head:#101823;
-  --border:#1b2532;
-  --border-soft:#151d28;
-  --text:#c8d5e6;
-  --text-dim:#8698b0;
-  --muted:#5b6b81;
-  --accent:#4ea1ff;
-  --accent-2:#22d3ee;
-  --del:#ff7070;
-  --del-bg:rgba(255,86,86,.09);
-  --del-bg-strong:rgba(255,86,86,.26);
-  --add:#4ade80;
-  --add-bg:rgba(74,222,128,.09);
-  --add-bg-strong:rgba(74,222,128,.24);
-  --lh:22px;
-  --pad-x:16px;
-  --pad-y:12px;
-  --mono:ui-monospace,SFMono-Regular,"JetBrains Mono","Cascadia Code",Consolas,"Liberation Mono",Menlo,monospace;
-  --ui:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
-}
-*{box-sizing:border-box}
-html,body{height:100%}
-body{
-  margin:0;overflow:hidden;
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+  <meta name="description" content="在线文本差异对比工具：逐行与词级比较两段文本或代码，语法高亮、差异导航、同步滚动，支持交换、导出与拖入文件。">
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <title>文本对比 · Tools</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/style.css?v=9">
+  <style>
+
+/* =========================================================
+   文本对比 · 工程主题（Apple 风格 / 跟随系统明暗 · 月相手动切换）
+   所有规则作用域限定在 body[data-page="diff"] 内
+   ========================================================= */
+
+body[data-page="diff"] .app {
+  --lh: 22px;
+  --pad-x: 16px;
+  --pad-y: 12px;
+  --mono: var(--font-mono);
+  --ui: var(--font);
+
+  /* 面板与文字 */
+  --diff-panel: var(--bg-cell);
+  --diff-head: var(--bg-elevated);
+  --diff-border: var(--separator);
+  --diff-text: var(--label);
+  --diff-dim: var(--label-2);
+  --diff-muted: var(--label-3);
+  --diff-shadow: 0 1px 2px rgba(0, 0, 0, .05), 0 10px 30px rgba(0, 0, 0, .07);
+
+  /* GitHub 风格差异色（浅色） */
+  --del: #d1242f;
+  --del-text: #b42318;
+  --del-bg: rgba(255, 129, 130, .22);
+  --del-bg-strong: rgba(255, 129, 130, .55);
+  --del-line: rgba(209, 36, 47, .75);
+  --add: #1a7f37;
+  --add-text: #1a7f37;
+  --add-bg: rgba(140, 255, 166, .34);
+  --add-bg-strong: rgba(140, 255, 166, .8);
+  --add-line: rgba(26, 127, 55, .75);
+
+  --sel-bg: rgba(0, 122, 255, .22);
+  --flash-bg: rgba(0, 122, 255, .16);
+  --diff-glow-a: rgba(0, 122, 255, .07);
+  --diff-glow-b: rgba(90, 200, 250, .06);
+
+  /* 语法高亮（浅色） */
+  --tk-comment: #6e7781;
+  --tk-str: #0a7d33;
+  --tk-num: #0550ae;
+  --tk-kw: #cf222e;
+  --tk-fn: #8250df;
+  --tk-type: #953800;
+  --tk-punct: #57606a;
+  --tk-ident: var(--label);
+  --tk-tag: #116329;
+  --tk-attr: #0550ae;
+  --tk-text: #24292f;
+  --tk-prop: #0550ae;
+  --tk-at: #8250df;
+  --tk-hex: #953800;
+  --tk-key: #116329;
+  --tk-dec: #8250df;
+  --tk-var: #953800;
+  --tk-doctype: #6e7781;
+  --tk-other: var(--label);
+  --tk-plain: var(--label);
+
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: 100%;
+  min-height: 0;
   background:
-    radial-gradient(1200px 600px at 12% -10%,rgba(78,161,255,.10),transparent 60%),
-    radial-gradient(900px 500px at 92% 0%,rgba(34,211,238,.07),transparent 55%),
-    var(--bg);
-  color:var(--text);
-  font-family:var(--ui);
-  -webkit-font-smoothing:antialiased;
-  font-size:13px;
-}
-::-webkit-scrollbar{width:11px;height:11px}
-::-webkit-scrollbar-track{background:transparent}
-::-webkit-scrollbar-thumb{background:#233042;border-radius:6px;border:3px solid transparent;background-clip:content-box}
-::-webkit-scrollbar-thumb:hover{background:#33465f;background-clip:content-box;border:3px solid transparent}
-::-webkit-scrollbar-corner{background:transparent}
-
-.app{height:100vh;display:grid;grid-template-rows:auto 1fr auto}
-
-/* ---------- top bar ---------- */
-.topbar{
-  display:flex;align-items:center;gap:18px;flex-wrap:wrap;
-  padding:10px 16px;
-  background:linear-gradient(180deg,rgba(16,24,35,.92),rgba(11,16,24,.86));
-  border-bottom:1px solid var(--border);
-  backdrop-filter:blur(14px);
-}
-.brand{display:flex;align-items:center;gap:11px;min-width:0}
-.logo{
-  width:auto;height:34px;border-radius:9px;flex:0 0 auto;
-  display:grid;place-items:center;
-}
-.logo a{color:var(--accent-2);display:grid;place-items:center}
-.logo a svg{height:32px;width:32px}
-.brand h1{margin:0;font-size:14px;font-weight:650;letter-spacing:.3px}
-.brand p{margin:1px 0 0;font-size:11px;color:var(--muted);letter-spacing:.2px}
-
-.tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto}
-.sel{
-  display:flex;align-items:center;gap:7px;
-  background:var(--panel-2);border:1px solid var(--border);
-  border-radius:8px;padding:0 4px 0 10px;height:30px;
-}
-.sel span{font-size:11px;color:var(--muted);white-space:nowrap}
-.sel select{
-  appearance:none;background:transparent;border:0;color:var(--text);
-  font-family:var(--ui);font-size:12px;padding:0 18px 0 2px;height:28px;cursor:pointer;outline:none;
-  background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);
-  background-position:calc(100% - 8px) 12px,calc(100% - 4px) 12px;
-  background-size:4px 4px,4px 4px;background-repeat:no-repeat;
-}
-.sel select option{background:#0f1620;color:var(--text)}
-.btn{
-  height:30px;padding:0 12px;border-radius:8px;cursor:pointer;
-  background:var(--panel-2);border:1px solid var(--border);color:var(--text-dim);
-  font-family:var(--ui);font-size:12px;
-  display:inline-flex;align-items:center;gap:6px;
-  transition:background .15s,color .15s,border-color .15s,transform .08s;
-  white-space:nowrap;
-}
-.btn:hover{background:#16202d;color:var(--text);border-color:#26344a}
-.btn:active{transform:translateY(1px)}
-.btn.on{
-  color:#bfe0ff;border-color:#2b5b8e;background:linear-gradient(180deg,rgba(78,161,255,.20),rgba(78,161,255,.08));
-  box-shadow:0 0 0 1px rgba(78,161,255,.10),0 0 14px rgba(78,161,255,.12) inset;
-}
-.btn.primary{
-  color:#d9ecff;border-color:#2f6fb5;
-  background:linear-gradient(180deg,rgba(78,161,255,.32),rgba(78,161,255,.12));
-}
-.btn.primary:hover{background:linear-gradient(180deg,rgba(78,161,255,.42),rgba(78,161,255,.18))}
-.navbox{display:flex;align-items:center;background:var(--panel-2);border:1px solid var(--border);border-radius:8px;height:30px;overflow:hidden}
-.navbox button{
-  width:26px;height:100%;border:0;background:transparent;color:var(--text-dim);cursor:pointer;
-  display:grid;place-items:center;transition:background .15s,color .15s;
-}
-.navbox button:hover{background:#16202d;color:var(--accent-2)}
-.navbox #navInfo{font-size:11px;color:var(--muted);min-width:52px;text-align:center;font-variant-numeric:tabular-nums}
-.sep{width:1px;height:20px;background:var(--border);margin:0 2px}
-
-/* ---------- workspace ---------- */
-main{
-  display:grid;grid-template-columns:1fr 9px 1fr;
-  gap:0;padding:12px;min-height:0;
-}
-.pane{
-  display:flex;flex-direction:column;min-width:0;min-height:0;
-  background:var(--panel);
-  border:1px solid var(--border);
-  border-radius:11px;overflow:hidden;
-  box-shadow:0 10px 30px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.02);
-}
-.pane-head{
-  display:flex;align-items:center;gap:9px;height:36px;padding:0 8px 0 12px;
-  background:linear-gradient(180deg,var(--head),rgba(16,24,35,.6));
-  border-bottom:1px solid var(--border-soft);flex:0 0 auto;
-}
-.tag{
-  font-size:11px;padding:2px 8px;border-radius:20px;letter-spacing:.3px;
-  border:1px solid transparent;font-weight:500;
-}
-.tag-del{color:#ffb3b3;background:rgba(255,86,86,.10);border-color:rgba(255,86,86,.28)}
-.tag-add{color:#a7f3c4;background:rgba(74,222,128,.10);border-color:rgba(74,222,128,.26)}
-.pane-meta{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
-.spacer{flex:1}
-.mini{
-  border:0;background:transparent;color:var(--muted);font-size:11px;
-  padding:4px 8px;border-radius:6px;cursor:pointer;font-family:var(--ui);
-  transition:background .15s,color .15s;
-}
-.mini:hover{background:#18222f;color:var(--text)}
-
-.editor{flex:1;display:flex;min-height:0;position:relative}
-.gutter{
-  flex:0 0 54px;width:54px;overflow:hidden;position:relative;
-  background:rgba(8,12,18,.45);border-right:1px solid var(--border-soft);
-}
-.gutter-inner{position:absolute;top:0;left:0;right:0;padding-top:var(--pad-y);will-change:transform}
-.gl{
-  height:var(--lh);line-height:var(--lh);font-family:var(--mono);font-size:11.5px;
-  text-align:right;padding-right:11px;color:#3d4c60;
-  font-variant-numeric:tabular-nums;user-select:none;
-}
-.gl.del{color:#e2707a}
-.gl.ins{color:#5fbf87}
-.gl.mod{color:#d4a04f}
-.gl.del,.gl.mod{background:rgba(255,86,86,.05)}
-.gl.ins{background:rgba(74,222,128,.05)}
-
-.code-wrap{position:relative;flex:1;min-width:0;overflow:hidden}
-.code-layer{
-  position:absolute;inset:0;margin:0;padding:var(--pad-y) 0;overflow:hidden;
-  font-family:var(--mono);font-size:13px;line-height:var(--lh);tab-size:4;
-  white-space:pre;pointer-events:none;color:var(--text);
-}
-.code-layer code{display:block;font:inherit;color:inherit}
-.cl{
-  display:block;height:var(--lh);line-height:var(--lh);
-  padding:0 var(--pad-x);width:max-content;min-width:100%;
-  white-space:pre;
-}
-.cl.del{background:var(--del-bg);box-shadow:inset 2px 0 0 rgba(255,112,112,.55)}
-.cl.ins{background:var(--add-bg);box-shadow:inset 2px 0 0 rgba(74,222,128,.55)}
-.cl.mod-l{background:var(--del-bg);box-shadow:inset 2px 0 0 rgba(255,112,112,.55)}
-.cl.mod-r{background:var(--add-bg);box-shadow:inset 2px 0 0 rgba(74,222,128,.55)}
-.cl.flash{animation:flashLine 1.1s ease-out}
-@keyframes flashLine{
-  0%{background:rgba(78,161,255,.32)}
-  100%{background:transparent}
+    radial-gradient(1100px 520px at 8% -12%, var(--diff-glow-a), transparent 60%),
+    radial-gradient(900px 460px at 100% -8%, var(--diff-glow-b), transparent 55%),
+    var(--bg-grouped);
+  color: var(--diff-text);
+  font-family: var(--font);
+  font-size: 13px;
+  -webkit-font-smoothing: antialiased;
 }
 
-textarea{
-  position:absolute;inset:0;z-index:2;
-  padding:var(--pad-y) var(--pad-x);
-  border:0;margin:0;background:transparent;
-  font-family:var(--mono);font-size:13px;line-height:var(--lh);tab-size:4;
-  color:transparent;caret-color:#e9f2ff;
-  resize:none;overflow:auto;outline:none;white-space:pre;
-  letter-spacing:normal;word-spacing:normal;
-}
-textarea::selection{background:rgba(78,161,255,.32);color:#eaf3ff}
-textarea::placeholder{color:#33414f}
-.dragging textarea{pointer-events:none}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) body[data-page="diff"] .app {
+    --diff-shadow: 0 1px 2px rgba(0, 0, 0, .45), 0 12px 34px rgba(0, 0, 0, .4);
 
-/* token colors */
-.tk-comment{color:#5d7186;font-style:italic}
-.tk-str{color:#9fd8a8}
-.tk-num{color:#7fb6ff}
-.tk-kw{color:#ff8a80}
-.tk-fn{color:#c9a6ff}
-.tk-type{color:#68d8e8}
-.tk-punct{color:#8b9bb0}
-.tk-ident{color:var(--text)}
-.tk-tag{color:#7ee787}
-.tk-attr{color:#79c0ff}
-.tk-text{color:#b9c6d6}
-.tk-prop{color:#79c0ff}
-.tk-at{color:#d2a8ff}
-.tk-hex{color:#f2b880}
-.tk-key{color:#7ee787}
-.tk-dec{color:#d2a8ff}
-.tk-var{color:#f0a3b3}
-.tk-doctype{color:#5d7186}
-.tk-other{color:var(--text)}
-.tk-plain{color:var(--text)}
+    --del: #ff7b72;
+    --del-text: #ff8f88;
+    --del-bg: rgba(248, 81, 73, .14);
+    --del-bg-strong: rgba(248, 81, 73, .34);
+    --del-line: rgba(248, 81, 73, .75);
+    --add: #3fb950;
+    --add-text: #56d364;
+    --add-bg: rgba(46, 160, 67, .16);
+    --add-bg-strong: rgba(46, 160, 67, .38);
+    --add-line: rgba(46, 160, 67, .75);
 
-.ins-seg{background:var(--add-bg-strong);border-radius:3px;box-shadow:0 0 0 1px rgba(74,222,128,.16)}
-.del-seg{background:var(--del-bg-strong);border-radius:3px;box-shadow:0 0 0 1px rgba(255,112,112,.16)}
+    --sel-bg: rgba(10, 132, 255, .35);
+    --flash-bg: rgba(10, 132, 255, .30);
+    --diff-glow-a: rgba(10, 132, 255, .10);
+    --diff-glow-b: rgba(100, 210, 255, .06);
 
-/* splitter */
-.splitter{
-  cursor:col-resize;position:relative;display:grid;place-items:center;
-  touch-action:none;user-select:none;
-}
-.splitter span{
-  width:3px;height:60%;border-radius:3px;background:var(--border);
-  transition:background .18s,height .18s,box-shadow .18s;
-}
-.splitter:hover span,.dragging .splitter span{
-  background:var(--accent);height:80%;
-  box-shadow:0 0 12px rgba(78,161,255,.55);
+    --tk-comment: #8b949e;
+    --tk-str: #a5d6ff;
+    --tk-num: #79c0ff;
+    --tk-kw: #ff7b72;
+    --tk-fn: #d2a8ff;
+    --tk-type: #ffa657;
+    --tk-punct: #c9d1d9;
+    --tk-tag: #7ee787;
+    --tk-attr: #79c0ff;
+    --tk-text: #c9d1d9;
+    --tk-prop: #79c0ff;
+    --tk-at: #d2a8ff;
+    --tk-hex: #ffa657;
+    --tk-key: #7ee787;
+    --tk-dec: #d2a8ff;
+    --tk-var: #ffa657;
+    --tk-doctype: #8b949e;
+  }
 }
 
-/* status bar */
-.statusbar{
-  display:flex;align-items:center;gap:16px;flex-wrap:wrap;
-  height:34px;padding:0 16px;
-  background:linear-gradient(180deg,rgba(11,16,24,.85),rgba(8,12,18,.95));
-  border-top:1px solid var(--border);font-size:11.5px;color:var(--muted);
+/* 手动切换：月之暗面 */
+:root[data-theme="dark"] body[data-page="diff"] .app {
+    --diff-shadow: 0 1px 2px rgba(0, 0, 0, .45), 0 12px 34px rgba(0, 0, 0, .4);
+
+    --del: #ff7b72;
+    --del-text: #ff8f88;
+    --del-bg: rgba(248, 81, 73, .14);
+    --del-bg-strong: rgba(248, 81, 73, .34);
+    --del-line: rgba(248, 81, 73, .75);
+    --add: #3fb950;
+    --add-text: #56d364;
+    --add-bg: rgba(46, 160, 67, .16);
+    --add-bg-strong: rgba(46, 160, 67, .38);
+    --add-line: rgba(46, 160, 67, .75);
+
+    --sel-bg: rgba(10, 132, 255, .35);
+    --flash-bg: rgba(10, 132, 255, .30);
+    --diff-glow-a: rgba(10, 132, 255, .10);
+    --diff-glow-b: rgba(100, 210, 255, .06);
+
+    --tk-comment: #8b949e;
+    --tk-str: #a5d6ff;
+    --tk-num: #79c0ff;
+    --tk-kw: #ff7b72;
+    --tk-fn: #d2a8ff;
+    --tk-type: #ffa657;
+    --tk-punct: #c9d1d9;
+    --tk-tag: #7ee787;
+    --tk-attr: #79c0ff;
+    --tk-text: #c9d1d9;
+    --tk-prop: #79c0ff;
+    --tk-at: #d2a8ff;
+    --tk-hex: #ffa657;
+    --tk-key: #7ee787;
+    --tk-dec: #d2a8ff;
+    --tk-var: #ffa657;
+    --tk-doctype: #8b949e;
 }
-.stats{display:flex;align-items:center;gap:14px}
-.stat{display:inline-flex;align-items:center;gap:5px}
-.stat b{color:var(--text-dim);font-weight:600;font-variant-numeric:tabular-nums}
-.stat.add b{color:var(--add)}
-.stat.del b{color:var(--del)}
-.hints{margin-left:auto;display:flex;align-items:center;gap:6px;color:#42505f}
-kbd{
-  font-family:var(--mono);font-size:10px;padding:1px 5px;border-radius:4px;
-  background:#141d28;border:1px solid #22303f;border-bottom-width:2px;color:#7d8fa4;
+
+/* ---------- 滚动条 ---------- */
+body[data-page="diff"] .app ::-webkit-scrollbar { width: 11px; height: 11px; }
+body[data-page="diff"] .app ::-webkit-scrollbar-track { background: transparent; }
+body[data-page="diff"] .app ::-webkit-scrollbar-thumb {
+  background: var(--fill);
+  border-radius: 6px;
+  border: 3px solid transparent;
+  background-clip: content-box;
 }
-.toast{
-  position:fixed;left:50%;bottom:56px;transform:translate(-50%,16px);
-  background:#16212e;border:1px solid #2a3a4d;color:#cfe0f2;
-  padding:8px 16px;border-radius:9px;font-size:12px;
-  box-shadow:0 8px 26px rgba(0,0,0,.5);
-  opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:99;
+body[data-page="diff"] .app ::-webkit-scrollbar-thumb:hover { background: var(--label-3); background-clip: content-box; }
+body[data-page="diff"] .app ::-webkit-scrollbar-corner { background: transparent; }
+
+/* ---------- 顶部工具栏 ---------- */
+body[data-page="diff"] .topbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 9px 14px;
+  background: var(--bg-cell);
+  background: color-mix(in srgb, var(--bg-cell) 76%, transparent);
+  border-bottom: 0.5px solid var(--diff-border);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
 }
-.toast.show{opacity:1;transform:translate(-50%,0)}
-@media (max-width:900px){
-  .hints{display:none}
-  .brand p{display:none}
+
+body[data-page="diff"] .tb-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--diff-dim);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .3px;
+  white-space: nowrap;
 }
+
+body[data-page="diff"] .tb-label::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+body[data-page="diff"] .tools {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+/* 语言选择 */
+body[data-page="diff"] .sel {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 2px 0 10px;
+  background: var(--fill-2);
+  border: 0.5px solid var(--diff-border);
+  border-radius: 8px;
+  color: var(--diff-dim);
+}
+body[data-page="diff"] .sel span {
+  font-size: 11px;
+  color: var(--diff-dim);
+  white-space: nowrap;
+}
+body[data-page="diff"] .sel select {
+  height: 28px;
+  max-width: 148px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--label);
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 0 6px 0 0;
+  cursor: pointer;
+}
+
+/* 工具按钮 */
+body[data-page="diff"] .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  min-height: 0;
+  min-width: 0;
+  padding: 0 12px;
+  border: 0.5px solid transparent;
+  border-radius: 8px;
+  background: var(--fill-2);
+  color: var(--label);
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .15s, color .15s, border-color .15s, transform .08s;
+}
+body[data-page="diff"] .btn:hover { background: var(--fill); }
+body[data-page="diff"] .btn:active { transform: translateY(1px); opacity: 1; }
+body[data-page="diff"] .btn.on {
+  background: var(--accent-fill);
+  border-color: transparent;
+  color: #ffffff;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+body[data-page="diff"] .btn.on:hover { background: var(--accent); }
+body[data-page="diff"] .btn.primary {
+  background: var(--accent-fill);
+  color: #ffffff;
+}
+body[data-page="diff"] .btn.primary:hover { background: var(--accent); }
+
+/* 差异导航器 */
+body[data-page="diff"] .navbox {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  overflow: hidden;
+  background: var(--fill-2);
+  border: 0.5px solid var(--diff-border);
+  border-radius: 8px;
+}
+body[data-page="diff"] .navbox button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--diff-dim);
+  cursor: pointer;
+  transition: background .15s, color .15s;
+}
+body[data-page="diff"] .navbox button:hover { background: var(--fill); color: var(--accent-text); }
+body[data-page="diff"] .navbox #navInfo {
+  min-width: 52px;
+  text-align: center;
+  color: var(--diff-dim);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+body[data-page="diff"] .sep {
+  width: 1px;
+  height: 20px;
+  margin: 0 2px;
+  background: var(--diff-border);
+}
+
+/* ---------- 工作区 ---------- */
+body[data-page="diff"] .app > main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 9px minmax(0, 1fr);
+  gap: 0;
+  min-height: 0;
+  overflow: hidden;
+  padding: 12px;
+}
+
+body[data-page="diff"] .pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--diff-panel);
+  border: 0.5px solid var(--diff-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--diff-shadow);
+}
+
+body[data-page="diff"] .pane-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 38px;
+  padding: 0 8px 0 12px;
+  flex: 0 0 auto;
+  background: var(--diff-head);
+  border-bottom: 0.5px solid var(--diff-border);
+}
+
+body[data-page="diff"] .tag {
+  padding: 2px 9px;
+  border: 0.5px solid transparent;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .2px;
+  white-space: nowrap;
+}
+body[data-page="diff"] .tag-del {
+  color: var(--del-text);
+  background: color-mix(in srgb, var(--del) 12%, transparent);
+  border-color: color-mix(in srgb, var(--del) 28%, transparent);
+}
+body[data-page="diff"] .tag-add {
+  color: var(--add-text);
+  background: color-mix(in srgb, var(--add) 14%, transparent);
+  border-color: color-mix(in srgb, var(--add) 30%, transparent);
+}
+
+body[data-page="diff"] .pane-meta {
+  color: var(--diff-dim);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+body[data-page="diff"] .spacer { flex: 1; }
+
+body[data-page="diff"] .mini {
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--accent-text);
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background .15s, color .15s;
+}
+body[data-page="diff"] .mini:hover { background: var(--fill-2); }
+body[data-page="diff"] .mini:active { background: var(--fill); }
+
+/* ---------- 编辑器 ---------- */
+body[data-page="diff"] .editor {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+body[data-page="diff"] .gutter {
+  position: relative;
+  flex: 0 0 52px;
+  width: 52px;
+  overflow: hidden;
+  background: var(--fill-2);
+  border-right: 0.5px solid var(--diff-border);
+}
+body[data-page="diff"] .gutter-inner {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding-top: var(--pad-y);
+  will-change: transform;
+}
+body[data-page="diff"] .gl {
+  height: var(--lh);
+  padding-right: 11px;
+  color: var(--diff-muted);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: var(--lh);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+body[data-page="diff"] .gl.del { color: var(--del-text); background: var(--del-bg); }
+body[data-page="diff"] .gl.ins { color: var(--add-text); background: var(--add-bg); }
+body[data-page="diff"] .gl.mod { color: var(--del-text); background: var(--del-bg); }
+
+body[data-page="diff"] .code-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+body[data-page="diff"] .code-layer {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: var(--pad-y) 0;
+  overflow: hidden;
+  color: var(--diff-text);
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: var(--lh);
+  tab-size: 4;
+  white-space: pre;
+  pointer-events: none;
+}
+body[data-page="diff"] .code-layer code {
+  display: block;
+  color: inherit;
+  font: inherit;
+}
+body[data-page="diff"] .cl {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  height: var(--lh);
+  padding: 0 var(--pad-x);
+  line-height: var(--lh);
+  white-space: pre;
+}
+body[data-page="diff"] .cl.del,
+body[data-page="diff"] .cl.mod-l {
+  background: var(--del-bg);
+  box-shadow: inset 2px 0 0 var(--del-line);
+}
+body[data-page="diff"] .cl.ins,
+body[data-page="diff"] .cl.mod-r {
+  background: var(--add-bg);
+  box-shadow: inset 2px 0 0 var(--add-line);
+}
+body[data-page="diff"] .cl.flash { animation: flashLine 1.1s ease-out; }
+@keyframes flashLine {
+  0% { background: var(--flash-bg); }
+  100% { background: transparent; }
+}
+
+body[data-page="diff"] .app textarea {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  padding: var(--pad-y) var(--pad-x);
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--label);
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: var(--lh);
+  tab-size: 4;
+  letter-spacing: normal;
+  word-spacing: normal;
+  white-space: pre;
+  resize: none;
+  overflow: auto;
+  outline: none;
+}
+body[data-page="diff"] textarea::selection { background: var(--sel-bg); color: inherit; }
+body[data-page="diff"] textarea::placeholder { color: var(--placeholder); }
+body[data-page="diff"].dragging textarea { pointer-events: none; }
+
+/* ---------- 语法高亮 ---------- */
+body[data-page="diff"] .tk-comment { color: var(--tk-comment); font-style: italic; }
+body[data-page="diff"] .tk-str { color: var(--tk-str); }
+body[data-page="diff"] .tk-num { color: var(--tk-num); }
+body[data-page="diff"] .tk-kw { color: var(--tk-kw); }
+body[data-page="diff"] .tk-fn { color: var(--tk-fn); }
+body[data-page="diff"] .tk-type { color: var(--tk-type); }
+body[data-page="diff"] .tk-punct { color: var(--tk-punct); }
+body[data-page="diff"] .tk-ident { color: var(--tk-ident); }
+body[data-page="diff"] .tk-tag { color: var(--tk-tag); }
+body[data-page="diff"] .tk-attr { color: var(--tk-attr); }
+body[data-page="diff"] .tk-text { color: var(--tk-text); }
+body[data-page="diff"] .tk-prop { color: var(--tk-prop); }
+body[data-page="diff"] .tk-at { color: var(--tk-at); }
+body[data-page="diff"] .tk-hex { color: var(--tk-hex); }
+body[data-page="diff"] .tk-key { color: var(--tk-key); }
+body[data-page="diff"] .tk-dec { color: var(--tk-dec); }
+body[data-page="diff"] .tk-var { color: var(--tk-var); }
+body[data-page="diff"] .tk-doctype { color: var(--tk-doctype); }
+body[data-page="diff"] .tk-other { color: var(--tk-other); }
+body[data-page="diff"] .tk-plain { color: var(--tk-plain); }
+
+body[data-page="diff"] .ins-seg {
+  background: var(--add-bg-strong);
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--add) 28%, transparent);
+}
+body[data-page="diff"] .del-seg {
+  background: var(--del-bg-strong);
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--del) 28%, transparent);
+}
+
+/* ---------- 分隔条 ---------- */
+body[data-page="diff"] .splitter {
+  position: relative;
+  display: grid;
+  place-items: center;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+body[data-page="diff"] .splitter span {
+  width: 3px;
+  height: 60%;
+  border-radius: 3px;
+  background: var(--diff-border);
+  transition: background .18s, height .18s, box-shadow .18s;
+}
+body[data-page="diff"] .splitter:hover span,
+body[data-page="diff"].dragging .splitter span {
+  height: 80%;
+  background: var(--accent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 50%, transparent);
+}
+
+/* ---------- 状态栏 ---------- */
+body[data-page="diff"] .statusbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  height: 34px;
+  padding: 0 16px;
+  background: var(--bg-cell);
+  background: color-mix(in srgb, var(--bg-cell) 76%, transparent);
+  border-top: 0.5px solid var(--diff-border);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  color: var(--diff-dim);
+  font-size: 11.5px;
+}
+body[data-page="diff"] .stats {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+body[data-page="diff"] .stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+body[data-page="diff"] .stat b {
+  color: var(--label);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+body[data-page="diff"] .stat.add b { color: var(--add-text); }
+body[data-page="diff"] .stat.del b { color: var(--del-text); }
+body[data-page="diff"] .hints {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  color: var(--diff-muted);
+  white-space: nowrap;
+}
+body[data-page="diff"] kbd {
+  padding: 1px 5px;
+  border: 0.5px solid var(--diff-border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--fill-2);
+  color: var(--diff-dim);
+  font-family: var(--mono);
+  font-size: 10px;
+}
+
+/* ---------- 提示 ---------- */
+body[data-page="diff"] .toast {
+  position: fixed;
+  left: 50%;
+  bottom: 56px;
+  z-index: 99;
+  padding: 8px 16px;
+  border: 0.5px solid var(--diff-border);
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  color: var(--label);
+  font-size: 12px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .18);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 16px);
+  transition: opacity .2s, transform .2s;
+}
+body[data-page="diff"] .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+@media (max-width: 900px) {
+  body[data-page="diff"] .hints { display: none; }
+}
+
+/* =========================================================
+   站点外壳适配
+   ========================================================= */
+body[data-page="diff"] {
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+body[data-page="diff"] .content-col {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+}
+
+body[data-page="diff"] .screen {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: none;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+body[data-page="diff"] .app {
+  flex: 1 1 auto;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+}
+
+body[data-page="diff"] .toolbar-sub {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 899.98px) {
+  body[data-page="diff"] .toast {
+    bottom: calc(env(safe-area-inset-bottom) + 84px);
+  }
+
+  body[data-page="diff"] .screen {
+    padding-bottom: calc(env(safe-area-inset-bottom) + 76px);
+  }
+
+  body[data-page="diff"] .toolbar-sub,
+  body[data-page="diff"] .tb-label {
+    display: none;
+  }
+
+  body[data-page="diff"] .topbar {
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 8px 10px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  body[data-page="diff"] .topbar::-webkit-scrollbar { display: none; }
+
+  body[data-page="diff"] .tools {
+    flex-wrap: nowrap;
+    margin-left: 0;
+    gap: 6px;
+  }
+}
+
+@media (max-width: 599.98px) {
+  body[data-page="diff"] .toolbar-title { font-size: var(--text-subhead); }
+
+  body[data-page="diff"] .app > main {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
+    padding: 10px;
+  }
+  body[data-page="diff"] .splitter { display: none; }
+  body[data-page="diff"] .statusbar { gap: 10px; padding: 0 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-page="diff"] .btn,
+  body[data-page="diff"] .splitter span,
+  body[data-page="diff"] .toast { transition: none; }
+  body[data-page="diff"] .cl.flash { animation: none; }
+}
+
 </style>
 </head>
-<body>
-<div class="app">
-  <header class="topbar">
-    <div class="brand">
-      <div class="logo">
-       <a href="/" title="返回首页"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="3" x2="12" y2="21"/></svg></a>
-      </div>
-      <div>
-        <h1>在线文本差异对比,文本比对、文本比较工具</h1>
-        <p>代码比对 · 语法高亮 · 差异定位</p>
-      </div>
-    </div>
+<body data-page="diff">
+  <a class="skip-link" href="#main">跳到主要内容</a>
 
-    <div class="tools">
-      <label class="sel">
-        <span>语言</span>
-        <select id="lang">
-          <option value="auto">自动检测</option>
-          <option value="js">JavaScript / TypeScript</option>
-          <option value="py">Python</option>
-          <option value="html">HTML / XML</option>
-          <option value="css">CSS</option>
-          <option value="json">JSON</option>
-          <option value="java">Java</option>
-          <option value="c">C / C++</option>
-          <option value="go">Go</option>
-          <option value="rust">Rust</option>
-          <option value="sql">SQL</option>
-          <option value="sh">Shell</option>
-          <option value="yaml">YAML</option>
-          <option value="plain">纯文本</option>
-        </select>
-      </label>
+  <div class="split">
+    <aside class="sidebar glass" id="site-sidebar" aria-label="侧边导航"></aside>
 
-      <button class="btn" id="btnWs" title="忽略空白差异">忽略空白</button>
-      <button class="btn" id="btnCase" title="忽略大小写">忽略大小写</button>
-      <button class="btn on" id="btnSync" title="按差异位置同步滚动">同步滚动</button>
+    <div class="content-col">
+      <header class="toolbar glass">
+        <a class="toolbar-brand" href="/" aria-label="Tools 首页"><span class="brand-mark" aria-hidden="true">T</span><span>Tools</span></a>
+        <h1 class="toolbar-title">文本对比</h1>
+        <span class="toolbar-sub">代码比对 · 语法高亮 · 差异定位</span>
+      </header>
 
-      <div class="sep"></div>
+      <main class="screen" id="main">
+        <div class="app">
+          <header class="topbar">
+            <div class="tb-label">对比设置</div>
 
-      <div class="navbox">
-        <button id="btnPrev" title="上一个差异 (Alt+↑)">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15l-6-6-6 6"></path></svg>
-        </button>
-        <span id="navInfo">0 / 6</span>
-        <button id="btnNext" title="下一个差异 (Alt+↓)">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
-        </button>
-      </div>
+            <div class="tools">
+              <label class="sel">
+                <span>语言</span>
+                <select id="lang">
+                  <option value="auto">自动检测</option>
+                  <option value="js">JavaScript / TypeScript</option>
+                  <option value="py">Python</option>
+                  <option value="html">HTML / XML</option>
+                  <option value="css">CSS</option>
+                  <option value="json">JSON</option>
+                  <option value="java">Java</option>
+                  <option value="c">C / C++</option>
+                  <option value="go">Go</option>
+                  <option value="rust">Rust</option>
+                  <option value="sql">SQL</option>
+                  <option value="sh">Shell</option>
+                  <option value="yaml">YAML</option>
+                  <option value="plain">纯文本</option>
+                </select>
+              </label>
 
-      <button class="btn" id="btnSwap" title="交换左右内容">交换</button>
-      <button class="btn" id="btnExport" title="导出统一差异文本">导出差异</button>
-      <button class="btn" id="btnSample" title="载入示例">示例</button>
-      <button class="btn" id="btnClear" title="清空两侧">清空</button>
-    </div>
-  </header>
+              <button class="btn" id="btnWs" title="忽略空白差异">忽略空白</button>
+              <button class="btn" id="btnCase" title="忽略大小写">忽略大小写</button>
+              <button class="btn on" id="btnSync" title="按差异位置同步滚动">同步滚动</button>
 
-  <main id="main">
-    <section class="pane" id="paneL">
-      <div class="pane-head">
-        <span class="tag tag-del">原始版本</span>
-        <span class="pane-meta" id="metaL">24 行 · JavaScript</span>
-        <div class="spacer"></div>
-        <button class="mini" id="copyL">复制</button>
-        <button class="mini" id="clearL">清空</button>
-      </div>
-      <div class="editor">
-        <div class="gutter"><div class="gutter-inner" id="gutL"></div></div></div>
-        <div class="code-wrap">
-          <pre class="code-layer"><code id="codeL"></code></pre>
-          <textarea id="taL" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="在此粘贴或拖入原始代码…"></textarea>
+              <div class="sep"></div>
+
+              <div class="navbox">
+                <button id="btnPrev" title="上一个差异 (Alt+↑)">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15l-6-6-6 6"></path></svg>
+                </button>
+                <span id="navInfo">0 / 6</span>
+                <button id="btnNext" title="下一个差异 (Alt+↓)">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
+                </button>
+              </div>
+
+              <button class="btn" id="btnSwap" title="交换左右内容">交换</button>
+              <button class="btn" id="btnExport" title="导出统一差异文本">导出差异</button>
+              <button class="btn" id="btnSample" title="载入示例">示例</button>
+              <button class="btn" id="btnClear" title="清空两侧">清空</button>
+            </div>
+          </header>
+
+          <main id="diff-main">
+            <section class="pane" id="paneL">
+              <div class="pane-head">
+                <span class="tag tag-del">原始版本</span>
+                <span class="pane-meta" id="metaL">24 行 · JavaScript</span>
+                <div class="spacer"></div>
+                <button class="mini" id="copyL">复制</button>
+                <button class="mini" id="clearL">清空</button>
+              </div>
+              <div class="editor">
+                <div class="gutter"><div class="gutter-inner" id="gutL"></div></div>
+                <div class="code-wrap">
+                  <pre class="code-layer"><code id="codeL"></code></pre>
+                  <textarea id="taL" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="在此粘贴或拖入原始代码…"></textarea>
+                </div>
+              </div>
+            </section>
+
+            <div class="splitter" id="splitter"><span></span></div>
+
+            <section class="pane" id="paneR">
+              <div class="pane-head">
+                <span class="tag tag-add">修改版本</span>
+                <span class="pane-meta" id="metaR">29 行 · JavaScript</span>
+                <div class="spacer"></div>
+                <button class="mini" id="copyR">复制</button>
+                <button class="mini" id="clearR">清空</button>
+              </div>
+              <div class="editor">
+                <div class="gutter"><div class="gutter-inner" id="gutR"></div></div>
+                <div class="code-wrap">
+                  <pre class="code-layer"><code id="codeR"></code></pre>
+                  <textarea id="taR" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="在此粘贴或拖入修改后的代码…"></textarea>
+                </div>
+              </div>
+            </section>
+          </main>
+
+          <footer class="statusbar">
+            <div class="stats">
+              <span class="stat add">新增 <b id="stAdd">+10</b></span>
+              <span class="stat del">删除 <b id="stDel">−5</b></span>
+              <span class="stat">相似度 <b id="stSim">71.7%</b></span>
+              <span class="stat">差异 <b id="stBlk">6</b> 处</span>
+            </div>
+            <div class="hints">
+              <kbd>Alt</kbd>+<kbd>↑</kbd><kbd>↓</kbd> 跳转差异 · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> 重新比对 · 支持拖入文件
+            </div>
+          </footer>
         </div>
-      </div>
-    </section>
-
-    <div class="splitter" id="splitter"><span></span></div>
-
-    <section class="pane" id="paneR">
-      <div class="pane-head">
-        <span class="tag tag-add">修改版本</span>
-        <span class="pane-meta" id="metaR">29 行 · JavaScript</span>
-        <div class="spacer"></div>
-        <button class="mini" id="copyR">复制</button>
-        <button class="mini" id="clearR">清空</button>
-      </div>
-      <div class="editor">
-        <div class="gutter"><div class="gutter-inner" id="gutR"></div></div></div>
-        <div class="code-wrap">
-          <pre class="code-layer"><code id="codeR"></code></pre>
-          <textarea id="taR" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="在此粘贴或拖入修改后的代码…"></textarea>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <footer class="statusbar">
-    <div class="stats">
-      <span class="stat add">新增 <b id="stAdd">+10</b></span>
-      <span class="stat del">删除 <b id="stDel">−5</b></span>
-      <span class="stat">相似度 <b id="stSim">71.7%</b></span>
-      <span class="stat">差异 <b id="stBlk">6</b> 处</span>
+      </main>
     </div>
-    <div class="hints">
-      <kbd>Alt</kbd>+<kbd>↑</kbd><kbd>↓</kbd> 跳转差异 · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> 重新比对 · 支持拖入文件
-    </div>
-  </footer>
-</div>
-<div class="toast" id="toast"></div>
+  </div>
 
-<script>
-"use strict";
+  <nav class="tabbar glass" id="site-tabbar" aria-label="底部导航"></nav>
+  <div class="toast" id="toast"></div>
 
-/* =========================================================
-   常量与 DOM
-   ========================================================= */
-const LH   = 22;   // 行高（与 CSS --lh 一致）
-const PADY = 12;   // 上下内边距（与 CSS --pad-y 一致）
-const MAX_HL_LINES = 4000;   // 超过此行数关闭语法高亮
-const MAX_CHAR_DIFF = 400000; // 行内字符 diff 的 DP 上限
+  <script src="/assets/js/nav.js?v=9" type="module"></script>
+  <script>
+  "use strict";
 
-const $ = (id) => document.getElementById(id);
-const taL = $("taL"), taR = $("taR");
-const codeL = $("codeL"), codeR = $("codeR");
-const gutL = $("gutL"), gutR = $("gutR");
-const mainEl = $("main");
+  /* =========================================================
+     常量与 DOM
+     ========================================================= */
+  const LH   = 22;   // 行高（与 CSS --lh 一致）
+  const PADY = 12;   // 上下内边距（与 CSS --pad-y 一致）
+  const MAX_HL_LINES = 4000;   // 超过此行数关闭语法高亮
+  const MAX_CHAR_DIFF = 400000; // 行内字符 diff 的 DP 上限
 
-const state = {
-  lang: "auto",
-  ignoreWs: false,
-  ignoreCase: false,
-  sync: true,
-  blocks: [],
-  cur: -1,
-  mapL: null,
-  mapR: null,
-  timer: null,
-};
+  const $ = (id) => document.getElementById(id);
+  const taL = $("taL"), taR = $("taR");
+  const codeL = $("codeL"), codeR = $("codeR");
+  const gutL = $("gutL"), gutR = $("gutR");
+  const mainEl = $("diff-main");
 
-/* =========================================================
-   工具函数
-   ========================================================= */
-function escapeHtml(s) {
-  return s.replace(/[&<>]/g, (c) => (c === "&" ? "&amp;" : c === "<" ? "&lt;" : "&gt;"));
-}
+  const state = {
+    lang: "auto",
+    ignoreWs: false,
+    ignoreCase: false,
+    sync: true,
+    blocks: [],
+    cur: -1,
+    mapL: null,
+    mapR: null,
+    timer: null,
+  };
 
-function toast(msg) {
-  const el = $("toast");
-  el.textContent = msg;
-  el.classList.add("show");
-  clearTimeout(el._t);
-  el._t = setTimeout(() => el.classList.remove("show"), 1600);
-}
+  /* =========================================================
+     工具函数
+     ========================================================= */
+  function escapeHtml(s) {
+    return s.replace(/[&<>]/g, (c) => (c === "&" ? "&amp;" : c === "<" ? "&lt;" : "&gt;"));
+  }
 
-/* =========================================================
-   语法高亮：词法分析
-   ========================================================= */
-const R_JS = () => [
-  ["comment", /\/\/[^\n]*/y],
-  ["comment", /\/\*[\s\S]*?\*\//y],
-  ["str", /`(?:\\[\s\S]|[^\\`])*`/y],
-  ["str", /"(?:\\[\s\S]|[^"\\\n])*"/y],
-  ["str", /'(?:\\[\s\S]|[^'\\\n])*'/y],
-  ["num", /0[xX][0-9a-fA-F]+|0[bB][01]+|0[oO][0-7]+|\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b/y],
-  ["kw", /(?:const|let|var|function|return|if|else|for|while|do|switch|case|break|continue|new|class|extends|super|this|typeof|instanceof|in|of|try|catch|finally|throw|async|await|yield|static|null|undefined|true|false|void|delete|import|export|from|as|default|interface|type|enum|implements|public|private|protected|readonly|declare|namespace|abstract|get|set)\b/y],
-  ["fn", /[A-Za-z_$][\w$]*(?=\s*\()/y],
-  ["type", /[A-Z][\w$]*/y],
-  ["punct", /[{}()\[\];,.:?!<>=+\-*/%&|^~]+/y],
-  ["ident", /[A-Za-z_$][\w$]*/y],
-  ["space", /\s+/y],
-  ["other", /[\s\S]/y],
-];
+  function toast(msg) {
+    const el = $("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.remove("show"), 1600);
+  }
 
-const R_PY = () => [
-  ["comment", /#[^\n]*/y],
-  ["str", /[rRbBuUfF]{0,2}"""[\s\S]*?"""/y],
-  ["str", /[rRbBuUfF]{0,2}'''[\s\S]*?'''/y],
-  ["str", /[rRbBuUfF]{0,2}"(?:\\[\s\S]|[^"\\\n])*"/y],
-  ["str", /[rRbBuUfF]{0,2}'(?:\\[\s\S]|[^'\\\n])*'/y],
-  ["dec", /@[\w.]+/y],
-  ["num", /0[xX][0-9a-fA-F]+|\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b/y],
-  ["kw", /(?:def|class|return|if|elif|else|for|while|import|from|as|with|try|except|finally|raise|pass|break|continue|lambda|yield|global|nonlocal|assert|del|in|is|not|and|or|None|True|False|self|async|await|match|case)\b/y],
-  ["fn", /[A-Za-z_]\w*(?=\s*\()/y],
-  ["type", /[A-Z]\w*/y],
-  ["punct", /[{}()\[\];,.:?!<>=+\-*/%&|^~]+/y],
-  ["ident", /[A-Za-z_]\w*/y],
-  ["space", /\s+/y],
-  ["other", /[\s\S]/y],
-];
+  /* =========================================================
+     语法高亮：词法分析
+     ========================================================= */
+  const R_JS = () => [
+    ["comment", /\/\/[^\n]*/y],
+    ["comment", /\/\*[\s\S]*?\*\//y],
+    ["str", /`(?:\\[\s\S]|[^\\`])*`/y],
+    ["str", /"(?:\\[\s\S]|[^"\\\n])*"/y],
+    ["str", /'(?:\\[\s\S]|[^'\\\n])*'/y],
+    ["num", /0[xX][0-9a-fA-F]+|0[bB][01]+|0[oO][0-7]+|\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b/y],
+    ["kw", /(?:const|let|var|function|return|if|else|for|while|do|switch|case|break|continue|new|class|extends|super|this|typeof|instanceof|in|of|try|catch|finally|throw|async|await|yield|static|null|undefined|true|false|void|delete|import|export|from|as|default|interface|type|enum|implements|public|private|protected|readonly|declare|namespace|abstract|get|set)\b/y],
+    ["fn", /[A-Za-z_$][\w$]*(?=\s*\()/y],
+    ["type", /[A-Z][\w$]*/y],
+    ["punct", /[{}()\[\];,.:?!<>=+\-*/%&|^~]+/y],
+    ["ident", /[A-Za-z_$][\w$]*/y],
+    ["space", /\s+/y],
+    ["other", /[\s\S]/y],
+  ];
 
-const R_HTML = () => [
-  ["comment", /<!--[\s\S]*?-->/y],
-  ["doctype", /<!DOCTYPE[^>]*>/iy],
-  ["tag", /<\/?[a-zA-Z][\w:-]*/y],
-  ["attr", /[a-zA-Z_:][\w:.-]*(?=\s*=)/y],
-  ["str", /"[^"]*"|'[^']*'/y],
-  ["punct", /[<>/=]+/y],
-  ["text", /[^<>"']+/y],
-  ["other", /[\s\S]/y],
-];
+  const R_PY = () => [
+    ["comment", /#[^\n]*/y],
+    ["str", /[rRbBuUfF]{0,2}"""[\s\S]*?"""/y],
+    ["str", /[rRbBuUfF]{0,2}'''[\s\S]*?'''/y],
+    ["str", /[rRbBuUfF]{0,2}"(?:\\[\s\S]|[^"\\\n])*"/y],
+    ["str", /[rRbBuUfF]{0,2}'(?:\\[\s\S]|[^'\\\n])*'/y],
+    ["dec", /@[\w.]+/y],
+    ["num", /0[xX][0-9a-fA-F]+|\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b/y],
+    ["kw", /(?:def|class|return|if|elif|else|for|while|import|from|as|with|try|except|finally|raise|pass|break|continue|lambda|yield|global|nonlocal|assert|del|in|is|not|and|or|None|True|False|self|async|await|match|case)\b/y],
+    ["fn", /[A-Za-z_]\w*(?=\s*\()/y],
+    ["type", /[A-Z]\w*/y],
+    ["punct", /[{}()\[\];,.:?!<>=+\-*/%&|^~]+/y],
+    ["ident", /[A-Za-z_]\w*/y],
+    ["space", /\s+/y],
+    ["other", /[\s\S]/y],
+  ];
 
-const R_CSS = () => [
-  ["comment", /\/\*[\s\S]*?\*\//y],
-  ["str", /"[^"\n]*"|'[^'\n]*'/y],
-  ["at", /@[\w-]+/y],
-  ["prop", /[-a-zA-Z]+(?=\s*:)/y],
-  ["hex", /#[0-9a-fA-F]{3,8}\b/y],
-  ["num", /-?\d*\.?\d+(?:px|em|rem|%|vh|vw|vmin|vmax|s|ms|deg|fr|ch)?/y],
-  ["punct", /[{}:;,>+~()\[\]=!]+/y],
-  ["ident", /[-\w]+/y],
-  ["space", /\s+/y],
-  ["other", /[\s\S]/y],
-];
+  const R_HTML = () => [
+    ["comment", /<!--[\s\S]*?-->/y],
+    ["doctype", /<!DOCTYPE[^>]*>/iy],
+    ["tag", /<\/?[a-zA-Z][\w:-]*/y],
+    ["attr", /[a-zA-Z_:][\w:.-]*(?=\s*=)/y],
+    ["str", /"[^"]*"|'[^']*'/y],
+    ["punct", /[<>/=]+/y],
+    ["text", /[^<>"']+/y],
+    ["other", /[\s\S]/y],
+  ];
 
-const R_JSON = () => [
-  ["key", /"(?:\\[\s\S]|[^"\\])*"(?=\s*:)/y],
-  ["str", /"(?:\\[\s\S]|[^"\\])*"/y],
-  ["num", /-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/y],
-  ["kw", /\b(?:true|false|null)\b/y],
-  ["punct", /[{}[\],:]/y],
-  ["space", /\s+/y],
-  ["other", /[\s\S]/y],
-];
+  const R_CSS = () => [
+    ["comment", /\/\*[\s\S]*?\*\//y],
+    ["str", /"[^"\n]*"|'[^'\n]*'/y],
+    ["at", /@[\w-]+/y],
+    ["prop", /[-a-zA-Z]+(?=\s*:)/y],
+    ["hex", /#[0-9a-fA-F]{3,8}\b/y],
+    ["num", /-?\d*\.?\d+(?:px|em|rem|%|vh|vw|vmin|vmax|s|ms|deg|fr|ch)?/y],
+    ["punct", /[{}:;,>+~()\[\]=!]+/y],
+    ["ident", /[-\w]+/y],
+    ["space", /\s+/y],
+    ["other", /[\s\S]/y],
+  ];
 
-const R_SQL = () => [
-  ["comment", /--[^\n]*|\/\*[\s\S]*?\*\//y],
-  ["str", /'[^']*'|"[^"]*"/y],
-  ["num", /\b\d+(?:\.\d+)?\b/y],
-  ["kw", /\b(?:SELECT|FROM|WHERE|INSERT|INTO|VALUES|UPDATE|SET|DELETE|CREATE|TABLE|ALTER|DROP|JOIN|LEFT|RIGHT|INNER|OUTER|FULL|ON|GROUP|BY|ORDER|HAVING|LIMIT|OFFSET|AS|AND|OR|NOT|NULL|IS|IN|LIKE|BETWEEN|DISTINCT|COUNT|SUM|AVG|MAX|MIN|CASE|WHEN|THEN|ELSE|END|PRIMARY|KEY|FOREIGN|REFERENCES|INDEX|UNION|ALL|EXISTS|ASC|DESC|DEFAULT)\b/iy],
-  ["punct", /[();,.*=<>+\-/%]+/y],
-  ["ident", /[A-Za-z_][\w$]*/y],
-  ["space", /\s+/y],
-  ["other", /[\s\S]/y],
-];
+  const R_JSON = () => [
+    ["key", /"(?:\\[\s\S]|[^"\\])*"(?=\s*:)/y],
+    ["str", /"(?:\\[\s\S]|[^"\\])*"/y],
+    ["num", /-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/y],
+    ["kw", /\b(?:true|false|null)\b/y],
+    ["punct", /[{}[\],:]/y],
+    ["space", /\s+/y],
+    ["other", /[\s\S]/y],
+  ];
 
-const R_SH = () => [
-  ["comment", /#[^\n]*/y],
-  ["str", /"[^"]*"|'[^']*'/y],
-  ["var", /\$\{[^}]*\}|\$\w+/y],
-  ["kw", /\b(?:if|then|else|elif|fi|for|while|do|done|case|esac|function|return|export|local|in|echo|cd|source|exit|set|read)\b/y],
-  ["punct", /[|&;<>(){}[\]=$!]+/y],
-  ["ident", /[-\w./]+/y],
-  ["space", /\s+/y],
-  ["other", /[\s\S]/y],
-];
+  const R_SQL = () => [
+    ["comment", /--[^\n]*|\/\*[\s\S]*?\*\//y],
+    ["str", /'[^']*'|"[^"]*"/y],
+    ["num", /\b\d+(?:\.\d+)?\b/y],
+    ["kw", /\b(?:SELECT|FROM|WHERE|INSERT|INTO|VALUES|UPDATE|SET|DELETE|CREATE|TABLE|ALTER|DROP|JOIN|LEFT|RIGHT|INNER|OUTER|FULL|ON|GROUP|BY|ORDER|HAVING|LIMIT|OFFSET|AS|AND|OR|NOT|NULL|IS|IN|LIKE|BETWEEN|DISTINCT|COUNT|SUM|AVG|MAX|MIN|CASE|WHEN|THEN|ELSE|END|PRIMARY|KEY|FOREIGN|REFERENCES|INDEX|UNION|ALL|EXISTS|ASC|DESC|DEFAULT)\b/iy],
+    ["punct", /[();,.*=<>+\-/%]+/y],
+    ["ident", /[A-Za-z_][\w$]*/y],
+    ["space", /\s+/y],
+    ["other", /[\s\S]/y],
+  ];
 
-const R_C = () => [
-  ["comment", /\/\/[^\n]*/y],
-  ["comment", /\/\*[\s\S]*?\*\//y],
-  ["str", /"(?:\\[\s\S]|[^"\\\n])*"/y],
-  ["str", /'(?:\\[\s\S]|[^'\\\n])*'/y],
-  ["dec", /@[A-Za-z_]\w*/y],
-  ["num", /0[xX][0-9a-fA-F]+|\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?[fFuUlL]*\b/y],
-  ["kw", /(?:int|float|double|char|void|long|short|unsigned|signed|bool|string|class|struct|enum|union|typedef|const|static|extern|inline|return|if|else|for|while|do|switch|case|break|continue|default|goto|sizeof|namespace|using|template|typename|public|private|protected|virtual|override|new|delete|this|null|true|false|import|package|func|var|defer|go|chan|map|range|interface|type|fn|let|mut|impl|trait|pub|use|mod|match|loop|where|self|Self|Option|Result|Some|None|Ok|Err|auto|println)\b/y],
-  ["fn", /[A-Za-z_]\w*(?=\s*\()/y],
-  ["type", /[A-Z]\w*/y],
-  ["punct", /[{}()\[\];,.:?!<>=+\-*/%&|^~#]+/y],
-  ["ident", /[A-Za-z_]\w*/y],
-  ["space", /\s+/y],
-  ["other", /[\s\S]/y],
-];
+  const R_SH = () => [
+    ["comment", /#[^\n]*/y],
+    ["str", /"[^"]*"|'[^']*'/y],
+    ["var", /\$\{[^}]*\}|\$\w+/y],
+    ["kw", /\b(?:if|then|else|elif|fi|for|while|do|done|case|esac|function|return|export|local|in|echo|cd|source|exit|set|read)\b/y],
+    ["punct", /[|&;<>(){}[\]=$!]+/y],
+    ["ident", /[-\w./]+/y],
+    ["space", /\s+/y],
+    ["other", /[\s\S]/y],
+  ];
 
-const R_YAML = () => [
-  ["comment", /#[^\n]*/y],
-  ["key", /[ \t]*(?:-[ \t]+)?[\w.\-\/]+(?=\s*:(?:\s|$))/y],
-  ["str", /"[^"]*"|'[^']*'/y],
-  ["num", /\b\d+(?:\.\d+)?\b/y],
-  ["punct", /[-:{}[\],|>&*!]+/y],
-  ["ident", /[^\s#]+/y],
-  ["space", /\s+/y],
-  ["other", /[\s\S]/y],
-];
+  const R_C = () => [
+    ["comment", /\/\/[^\n]*/y],
+    ["comment", /\/\*[\s\S]*?\*\//y],
+    ["str", /"(?:\\[\s\S]|[^"\\\n])*"/y],
+    ["str", /'(?:\\[\s\S]|[^'\\\n])*'/y],
+    ["dec", /@[A-Za-z_]\w*/y],
+    ["num", /0[xX][0-9a-fA-F]+|\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?[fFuUlL]*\b/y],
+    ["kw", /(?:int|float|double|char|void|long|short|unsigned|signed|bool|string|class|struct|enum|union|typedef|const|static|extern|inline|return|if|else|for|while|do|switch|case|break|continue|default|goto|sizeof|namespace|using|template|typename|public|private|protected|virtual|override|new|delete|this|null|true|false|import|package|func|var|defer|go|chan|map|range|interface|type|fn|let|mut|impl|trait|pub|use|mod|match|loop|where|self|Self|Option|Result|Some|None|Ok|Err|auto|println)\b/y],
+    ["fn", /[A-Za-z_]\w*(?=\s*\()/y],
+    ["type", /[A-Z]\w*/y],
+    ["punct", /[{}()\[\];,.:?!<>=+\-*/%&|^~#]+/y],
+    ["ident", /[A-Za-z_]\w*/y],
+    ["space", /\s+/y],
+    ["other", /[\s\S]/y],
+  ];
 
-const SPECS = {
-  js: R_JS(), ts: R_JS(), py: R_PY(),
-  html: R_HTML(), xml: R_HTML(),
-  css: R_CSS(), json: R_JSON(), sql: R_SQL(), sh: R_SH(),
-  java: R_C(), c: R_C(), cpp: R_C(), go: R_C(), rust: R_C(), php: R_C(),
-  yaml: R_YAML(),
-};
+  const R_YAML = () => [
+    ["comment", /#[^\n]*/y],
+    ["key", /[ \t]*(?:-[ \t]+)?[\w.\-\/]+(?=\s*:(?:\s|$))/y],
+    ["str", /"[^"]*"|'[^']*'/y],
+    ["num", /\b\d+(?:\.\d+)?\b/y],
+    ["punct", /[-:{}[\],|>&*!]+/y],
+    ["ident", /[^\s#]+/y],
+    ["space", /\s+/y],
+    ["other", /[\s\S]/y],
+  ];
 
-/** 对全文做词法分析，返回 [type, text] 序列 */
-function lex(text, lang) {
-  const rules = SPECS[lang];
-  if (!rules) return null;
-  const out = [];
-  const n = text.length;
-  let i = 0;
-  while (i < n) {
-    let matched = false;
-    for (let r = 0; r < rules.length; r++) {
-      const re = rules[r][1];
-      re.lastIndex = i;
-      const m = re.exec(text);
-      if (m && m[0].length > 0) {
-        out.push([rules[r][0], m[0]]);
-        i += m[0].length;
-        matched = true;
-        break;
+  const SPECS = {
+    js: R_JS(), ts: R_JS(), py: R_PY(),
+    html: R_HTML(), xml: R_HTML(),
+    css: R_CSS(), json: R_JSON(), sql: R_SQL(), sh: R_SH(),
+    java: R_C(), c: R_C(), cpp: R_C(), go: R_C(), rust: R_C(), php: R_C(),
+    yaml: R_YAML(),
+  };
+
+  /** 对全文做词法分析，返回 [type, text] 序列 */
+  function lex(text, lang) {
+    const rules = SPECS[lang];
+    if (!rules) return null;
+    const out = [];
+    const n = text.length;
+    let i = 0;
+    while (i < n) {
+      let matched = false;
+      for (let r = 0; r < rules.length; r++) {
+        const re = rules[r][1];
+        re.lastIndex = i;
+        const m = re.exec(text);
+        if (m && m[0].length > 0) {
+          out.push([rules[r][0], m[0]]);
+          i += m[0].length;
+          matched = true;
+          break;
+        }
+      }
+      if (!matched) {
+        out.push(["plain", text[i]]);
+        i++;
       }
     }
-    if (!matched) {
-      out.push(["plain", text[i]]);
-      i++;
-    }
-  }
-  return out;
-}
-
-/** 词法结果按行切分 */
-function lexToLines(text, lang) {
-  const toks = lex(text, lang);
-  if (!toks) return null;
-  const lines = [[]];
-  for (let i = 0; i < toks.length; i++) {
-    const t = toks[i][0], s = toks[i][1];
-    if (s.indexOf("\n") < 0) {
-      lines[lines.length - 1].push([t, s]);
-      continue;
-    }
-    const parts = s.split("\n");
-    for (let k = 0; k < parts.length; k++) {
-      if (k > 0) lines.push([]);
-      if (parts[k]) lines[lines.length - 1].push([t, parts[k]]);
-    }
-  }
-  const expect = text.split("\n").length;
-  if (lines.length !== expect) return null; // 理论上不会发生，保险
-  return lines;
-}
-
-/** token 渲染为 HTML，并叠加差异片段高亮 */
-function tokensToHtml(tokens, segs, segCls) {
-  if (!tokens || tokens.length === 0) return "";
-  const hasSeg = segs && segs.length > 0;
-  let out = "";
-  let pos = 0;
-  for (let i = 0; i < tokens.length; i++) {
-    const type = tokens[i][0];
-    const s = tokens[i][1];
-    const s0 = pos;
-    const s1 = pos + s.length;
-    pos = s1;
-
-    if (!hasSeg) {
-      out += '<span class="tk-' + type + '">' + escapeHtml(s) + "</span>";
-      continue;
-    }
-
-    // 收集与 [s0,s1) 相交的切割点
-    const cuts = [s0];
-    for (let k = 0; k < segs.length; k++) {
-      const a = segs[k][0], b = segs[k][1];
-      if (b <= s0 || a >= s1) continue;
-      if (a > s0) cuts.push(a);
-      if (b < s1) cuts.push(b);
-    }
-    cuts.push(s1);
-    const uniq = Array.from(new Set(cuts)).sort((x, y) => x - y);
-
-    for (let k = 0; k < uniq.length - 1; k++) {
-      const cs = uniq[k], ce = uniq[k + 1];
-      if (ce <= cs) continue;
-      let inSeg = false;
-      for (let q = 0; q < segs.length; q++) {
-        if (cs >= segs[q][0] && ce <= segs[q][1]) { inSeg = true; break; }
-      }
-      const cls = "tk-" + type + (inSeg ? " " + segCls : "");
-      out += '<span class="' + cls + '">' + escapeHtml(s.slice(cs - s0, ce - s0)) + "</span>";
-    }
-  }
-  return out;
-}
-
-/* =========================================================
-   差异算法
-   ========================================================= */
-function normLine(s, ignoreWs, ignoreCase) {
-  let t = s;
-  // 与 git diff -w 一致：忽略全部空白差异（缩进、空格位置与数量）
-  if (ignoreWs) t = t.replace(/\s+/g, "");
-  if (ignoreCase) t = t.toLowerCase();
-  return t;
-}
-
-/** 行级 LCS -> 操作序列 */
-function lcsOps(a, b) {
-  const n = a.length, m = b.length;
-  const ops = [];
-  if (n === 0) {
-    for (let j = 0; j < m; j++) ops.push({ tag: "ins", j: j });
-    return ops;
-  }
-  if (m === 0) {
-    for (let i = 0; i < n; i++) ops.push({ tag: "del", i: i });
-    return ops;
-  }
-  if (n * m > 8000000) { // 超大文件退化
-    for (let i = 0; i < n; i++) ops.push({ tag: "del", i: i });
-    for (let j = 0; j < m; j++) ops.push({ tag: "ins", j: j });
-    return ops;
-  }
-  const w = m + 1;
-  const dp = new Uint32Array((n + 1) * w);
-  for (let i = n - 1; i >= 0; i--) {
-    const base = i * w, next = (i + 1) * w;
-    for (let j = m - 1; j >= 0; j--) {
-      dp[base + j] = a[i] === b[j]
-        ? dp[next + j + 1] + 1
-        : (dp[next + j] >= dp[base + j + 1] ? dp[next + j] : dp[base + j + 1]);
-    }
-  }
-  let i = 0, j = 0;
-  while (i < n && j < m) {
-    if (a[i] === b[j]) { ops.push({ tag: "eq", i: i, j: j }); i++; j++; }
-    else if (dp[(i + 1) * w + j] >= dp[i * w + j + 1]) { ops.push({ tag: "del", i: i }); i++; }
-    else { ops.push({ tag: "ins", j: j }); j++; }
-  }
-  while (i < n) { ops.push({ tag: "del", i: i }); i++; }
-  while (j < m) { ops.push({ tag: "ins", j: j }); j++; }
-  return ops;
-}
-
-/** 行相似度（bigram Dice 系数） */
-function bigramSet(s) {
-  const set = new Set();
-  for (let i = 0; i < s.length - 1; i++) set.add(s.substr(i, 2));
-  return set;
-}
-function simRatio(x, y) {
-  if (x === y) return 1;
-  if (!x.length || !y.length) return 0;
-  const A = bigramSet(x), B = bigramSet(y);
-  if (A.size === 0 || B.size === 0) return 0;
-  let inter = 0;
-  A.forEach((g) => { if (B.has(g)) inter++; });
-  return (2 * inter) / (A.size + B.size);
-}
-
-/**
- * 在一个"删除块 + 插入块"内做保序相似度配对，
- * 避免把内容毫不相干的两行误判为"修改"。
- * 返回 [[delIdx, insIdx], ...]（均为块内下标，严格递增）
- */
-const PAIR_THRESHOLD = 0.34;
-function pairBlock(dels, inss, a, b, off) {
-  const n = dels.length, m = inss.length;
-  if (n === 0 || m === 0) return [];
-  const out = [];
-  if (n * m > 40000) { // 块过大时退化为顺序配对
-    const k = Math.min(n, m);
-    for (let x = 0; x < k; x++) out.push([x, x]);
     return out;
   }
-  const S = new Float32Array(n * m);
-  for (let i = 0; i < n; i++) {
-    const la = a[off + dels[i]] || "";
-    for (let j = 0; j < m; j++) {
-      S[i * m + j] = simRatio(la, b[off + inss[j]] || "");
-    }
-  }
-  // dp[i][j]：从 i、j 开始的最大累计相似度（保序）
-  const w = m + 1;
-  const dp = new Float32Array((n + 1) * w);
-  for (let i = n - 1; i >= 0; i--) {
-    for (let j = m - 1; j >= 0; j--) {
-      let best = Math.max(dp[(i + 1) * w + j], dp[i * w + j + 1]);
-      const sc = S[i * m + j];
-      if (sc >= PAIR_THRESHOLD) {
-        const take = dp[(i + 1) * w + j + 1] + sc;
-        if (take > best) best = take;
+
+  /** 词法结果按行切分 */
+  function lexToLines(text, lang) {
+    const toks = lex(text, lang);
+    if (!toks) return null;
+    const lines = [[]];
+    for (let i = 0; i < toks.length; i++) {
+      const t = toks[i][0], s = toks[i][1];
+      if (s.indexOf("\n") < 0) {
+        lines[lines.length - 1].push([t, s]);
+        continue;
       }
-      dp[i * w + j] = best;
+      const parts = s.split("\n");
+      for (let k = 0; k < parts.length; k++) {
+        if (k > 0) lines.push([]);
+        if (parts[k]) lines[lines.length - 1].push([t, parts[k]]);
+      }
     }
+    const expect = text.split("\n").length;
+    if (lines.length !== expect) return null; // 理论上不会发生，保险
+    return lines;
   }
-  let i = 0, j = 0;
-  while (i < n && j < m) {
-    const sc = S[i * m + j];
-    if (sc >= PAIR_THRESHOLD && dp[i * w + j] - (dp[(i + 1) * w + j + 1] + sc) < 1e-3) {
-      out.push([i, j]); i++; j++;
-    } else if (dp[(i + 1) * w + j] >= dp[i * w + j + 1] - 1e-6) {
-      i++;
-    } else {
-      j++;
+
+  /** token 渲染为 HTML，并叠加差异片段高亮 */
+  function tokensToHtml(tokens, segs, segCls) {
+    if (!tokens || tokens.length === 0) return "";
+    const hasSeg = segs && segs.length > 0;
+    let out = "";
+    let pos = 0;
+    for (let i = 0; i < tokens.length; i++) {
+      const type = tokens[i][0];
+      const s = tokens[i][1];
+      const s0 = pos;
+      const s1 = pos + s.length;
+      pos = s1;
+
+      if (!hasSeg) {
+        out += '<span class="tk-' + type + '">' + escapeHtml(s) + "</span>";
+        continue;
+      }
+
+      // 收集与 [s0,s1) 相交的切割点
+      const cuts = [s0];
+      for (let k = 0; k < segs.length; k++) {
+        const a = segs[k][0], b = segs[k][1];
+        if (b <= s0 || a >= s1) continue;
+        if (a > s0) cuts.push(a);
+        if (b < s1) cuts.push(b);
+      }
+      cuts.push(s1);
+      const uniq = Array.from(new Set(cuts)).sort((x, y) => x - y);
+
+      for (let k = 0; k < uniq.length - 1; k++) {
+        const cs = uniq[k], ce = uniq[k + 1];
+        if (ce <= cs) continue;
+        let inSeg = false;
+        for (let q = 0; q < segs.length; q++) {
+          if (cs >= segs[q][0] && ce <= segs[q][1]) { inSeg = true; break; }
+        }
+        const cls = "tk-" + type + (inSeg ? " " + segCls : "");
+        out += '<span class="' + cls + '">' + escapeHtml(s.slice(cs - s0, ce - s0)) + "</span>";
+      }
     }
+    return out;
   }
-  return out;
-}
 
-/** 对齐序列：eq / mod / del / ins */
-function alignLines(a, b) {
-  const res = [];
-  let s = 0;
-  while (s < a.length && s < b.length && a[s] === b[s]) {
-    res.push({ t: "eq", ai: s, bi: s });
-    s++;
+  /* =========================================================
+     差异算法
+     ========================================================= */
+  function normLine(s, ignoreWs, ignoreCase) {
+    let t = s;
+    // 与 git diff -w 一致：忽略全部空白差异（缩进、空格位置与数量）
+    if (ignoreWs) t = t.replace(/\s+/g, "");
+    if (ignoreCase) t = t.toLowerCase();
+    return t;
   }
-  let ea = a.length, eb = b.length;
-  const tail = [];
-  while (ea > s && eb > s && a[ea - 1] === b[eb - 1]) {
-    ea--; eb--;
-    tail.push({ t: "eq", ai: ea, bi: eb });
-  }
-  tail.reverse();
 
-  const ma = a.slice(s, ea), mb = b.slice(s, eb);
-  const ops = lcsOps(ma, mb);
-  const mid = [];
-  let k = 0;
-  while (k < ops.length) {
-    if (ops[k].tag === "eq") {
-      mid.push({ t: "eq", ai: s + ops[k].i, bi: s + ops[k].j });
-      k++;
-      continue;
+  /** 行级 LCS -> 操作序列 */
+  function lcsOps(a, b) {
+    const n = a.length, m = b.length;
+    const ops = [];
+    if (n === 0) {
+      for (let j = 0; j < m; j++) ops.push({ tag: "ins", j: j });
+      return ops;
     }
-    const dels = [], inss = [];
-    while (k < ops.length && ops[k].tag !== "eq") {
-      if (ops[k].tag === "del") dels.push(ops[k].i);
-      else inss.push(ops[k].j);
-      k++;
+    if (m === 0) {
+      for (let i = 0; i < n; i++) ops.push({ tag: "del", i: i });
+      return ops;
     }
-    // 按相似度配对，保留未配对的纯增删
-    const pairs = pairBlock(dels, inss, a, b, s);
-    let di = 0, ii = 0;
-    for (let p = 0; p < pairs.length; p++) {
-      const ai = pairs[p][0], bi = pairs[p][1];
-      while (di < ai) { mid.push({ t: "del", ai: s + dels[di++], bi: null }); }
-      while (ii < bi) { mid.push({ t: "ins", ai: null, bi: s + inss[ii++] }); }
-      mid.push({ t: "mod", ai: s + dels[di++], bi: s + inss[ii++] });
+    if (n * m > 8000000) { // 超大文件退化
+      for (let i = 0; i < n; i++) ops.push({ tag: "del", i: i });
+      for (let j = 0; j < m; j++) ops.push({ tag: "ins", j: j });
+      return ops;
     }
-    while (di < dels.length) mid.push({ t: "del", ai: s + dels[di++], bi: null });
-    while (ii < inss.length) mid.push({ t: "ins", ai: null, bi: s + inss[ii++] });
+    const w = m + 1;
+    const dp = new Uint32Array((n + 1) * w);
+    for (let i = n - 1; i >= 0; i--) {
+      const base = i * w, next = (i + 1) * w;
+      for (let j = m - 1; j >= 0; j--) {
+        dp[base + j] = a[i] === b[j]
+          ? dp[next + j + 1] + 1
+          : (dp[next + j] >= dp[base + j + 1] ? dp[next + j] : dp[base + j + 1]);
+      }
+    }
+    let i = 0, j = 0;
+    while (i < n && j < m) {
+      if (a[i] === b[j]) { ops.push({ tag: "eq", i: i, j: j }); i++; j++; }
+      else if (dp[(i + 1) * w + j] >= dp[i * w + j + 1]) { ops.push({ tag: "del", i: i }); i++; }
+      else { ops.push({ tag: "ins", j: j }); j++; }
+    }
+    while (i < n) { ops.push({ tag: "del", i: i }); i++; }
+    while (j < m) { ops.push({ tag: "ins", j: j }); j++; }
+    return ops;
   }
-  return res.concat(mid, tail);
-}
 
-/** 行内字符级 diff，返回 [aSegs, bSegs] */
-function computeSegs(a, b) {
-  const n = a.length, m = b.length;
-  const aSegs = [], bSegs = [];
-  let p = 0;
-  while (p < n && p < m && a.charCodeAt(p) === b.charCodeAt(p)) p++;
-  let s = 0;
-  while (s < n - p && s < m - p && a.charCodeAt(n - 1 - s) === b.charCodeAt(m - 1 - s)) s++;
+  /** 行相似度（bigram Dice 系数） */
+  function bigramSet(s) {
+    const set = new Set();
+    for (let i = 0; i < s.length - 1; i++) set.add(s.substr(i, 2));
+    return set;
+  }
+  function simRatio(x, y) {
+    if (x === y) return 1;
+    if (!x.length || !y.length) return 0;
+    const A = bigramSet(x), B = bigramSet(y);
+    if (A.size === 0 || B.size === 0) return 0;
+    let inter = 0;
+    A.forEach((g) => { if (B.has(g)) inter++; });
+    return (2 * inter) / (A.size + B.size);
+  }
 
-  const am = a.substring(p, n - s), bm = b.substring(p, m - s);
-  if (!am.length && !bm.length) return [aSegs, bSegs];
-  if (!am.length) { bSegs.push([p, m - s]); return [aSegs, bSegs]; }
-  if (!bm.length) { aSegs.push([p, n - s]); return [aSegs, bSegs]; }
+  /**
+   * 在一个"删除块 + 插入块"内做保序相似度配对，
+   * 避免把内容毫不相干的两行误判为"修改"。
+   * 返回 [[delIdx, insIdx], ...]（均为块内下标，严格递增）
+   */
+  const PAIR_THRESHOLD = 0.34;
+  function pairBlock(dels, inss, a, b, off) {
+    const n = dels.length, m = inss.length;
+    if (n === 0 || m === 0) return [];
+    const out = [];
+    if (n * m > 40000) { // 块过大时退化为顺序配对
+      const k = Math.min(n, m);
+      for (let x = 0; x < k; x++) out.push([x, x]);
+      return out;
+    }
+    const S = new Float32Array(n * m);
+    for (let i = 0; i < n; i++) {
+      const la = a[off + dels[i]] || "";
+      for (let j = 0; j < m; j++) {
+        S[i * m + j] = simRatio(la, b[off + inss[j]] || "");
+      }
+    }
+    // dp[i][j]：从 i、j 开始的最大累计相似度（保序）
+    const w = m + 1;
+    const dp = new Float32Array((n + 1) * w);
+    for (let i = n - 1; i >= 0; i--) {
+      for (let j = m - 1; j >= 0; j--) {
+        let best = Math.max(dp[(i + 1) * w + j], dp[i * w + j + 1]);
+        const sc = S[i * m + j];
+        if (sc >= PAIR_THRESHOLD) {
+          const take = dp[(i + 1) * w + j + 1] + sc;
+          if (take > best) best = take;
+        }
+        dp[i * w + j] = best;
+      }
+    }
+    let i = 0, j = 0;
+    while (i < n && j < m) {
+      const sc = S[i * m + j];
+      if (sc >= PAIR_THRESHOLD && dp[i * w + j] - (dp[(i + 1) * w + j + 1] + sc) < 1e-3) {
+        out.push([i, j]); i++; j++;
+      } else if (dp[(i + 1) * w + j] >= dp[i * w + j + 1] - 1e-6) {
+        i++;
+      } else {
+        j++;
+      }
+    }
+    return out;
+  }
 
-  const nn = am.length, mm = bm.length;
-  if (nn * mm > MAX_CHAR_DIFF) {
-    aSegs.push([p, n - s]);
-    bSegs.push([p, m - s]);
+  /** 对齐序列：eq / mod / del / ins */
+  function alignLines(a, b) {
+    const res = [];
+    let s = 0;
+    while (s < a.length && s < b.length && a[s] === b[s]) {
+      res.push({ t: "eq", ai: s, bi: s });
+      s++;
+    }
+    let ea = a.length, eb = b.length;
+    const tail = [];
+    while (ea > s && eb > s && a[ea - 1] === b[eb - 1]) {
+      ea--; eb--;
+      tail.push({ t: "eq", ai: ea, bi: eb });
+    }
+    tail.reverse();
+
+    const ma = a.slice(s, ea), mb = b.slice(s, eb);
+    const ops = lcsOps(ma, mb);
+    const mid = [];
+    let k = 0;
+    while (k < ops.length) {
+      if (ops[k].tag === "eq") {
+        mid.push({ t: "eq", ai: s + ops[k].i, bi: s + ops[k].j });
+        k++;
+        continue;
+      }
+      const dels = [], inss = [];
+      while (k < ops.length && ops[k].tag !== "eq") {
+        if (ops[k].tag === "del") dels.push(ops[k].i);
+        else inss.push(ops[k].j);
+        k++;
+      }
+      // 按相似度配对，保留未配对的纯增删
+      const pairs = pairBlock(dels, inss, a, b, s);
+      let di = 0, ii = 0;
+      for (let p = 0; p < pairs.length; p++) {
+        const ai = pairs[p][0], bi = pairs[p][1];
+        while (di < ai) { mid.push({ t: "del", ai: s + dels[di++], bi: null }); }
+        while (ii < bi) { mid.push({ t: "ins", ai: null, bi: s + inss[ii++] }); }
+        mid.push({ t: "mod", ai: s + dels[di++], bi: s + inss[ii++] });
+      }
+      while (di < dels.length) mid.push({ t: "del", ai: s + dels[di++], bi: null });
+      while (ii < inss.length) mid.push({ t: "ins", ai: null, bi: s + inss[ii++] });
+    }
+    return res.concat(mid, tail);
+  }
+
+  /** 行内字符级 diff，返回 [aSegs, bSegs] */
+  function computeSegs(a, b) {
+    const n = a.length, m = b.length;
+    const aSegs = [], bSegs = [];
+    let p = 0;
+    while (p < n && p < m && a.charCodeAt(p) === b.charCodeAt(p)) p++;
+    let s = 0;
+    while (s < n - p && s < m - p && a.charCodeAt(n - 1 - s) === b.charCodeAt(m - 1 - s)) s++;
+
+    const am = a.substring(p, n - s), bm = b.substring(p, m - s);
+    if (!am.length && !bm.length) return [aSegs, bSegs];
+    if (!am.length) { bSegs.push([p, m - s]); return [aSegs, bSegs]; }
+    if (!bm.length) { aSegs.push([p, n - s]); return [aSegs, bSegs]; }
+
+    const nn = am.length, mm = bm.length;
+    if (nn * mm > MAX_CHAR_DIFF) {
+      aSegs.push([p, n - s]);
+      bSegs.push([p, m - s]);
+      return [aSegs, bSegs];
+    }
+
+    const w = mm + 1;
+    const dp = new Uint32Array((nn + 1) * w);
+    for (let i = nn - 1; i >= 0; i--) {
+      const base = i * w, next = (i + 1) * w;
+      for (let j = mm - 1; j >= 0; j--) {
+        dp[base + j] = am.charCodeAt(i) === bm.charCodeAt(j)
+          ? dp[next + j + 1] + 1
+          : (dp[next + j] >= dp[base + j + 1] ? dp[next + j] : dp[base + j + 1]);
+      }
+    }
+
+    let i = 0, j = 0, sa = -1, sb = -1;
+    const flush = () => {
+      if (sa >= 0 && i > sa) aSegs.push([sa + p, i + p]);
+      if (sb >= 0 && j > sb) bSegs.push([sb + p, j + p]);
+      sa = -1; sb = -1;
+    };
+    while (i < nn && j < mm) {
+      if (am.charCodeAt(i) === bm.charCodeAt(j)) { flush(); i++; j++; }
+      else if (dp[(i + 1) * w + j] >= dp[i * w + j + 1]) { if (sa < 0) sa = i; i++; }
+      else { if (sb < 0) sb = j; j++; }
+    }
+    if (i < nn) { if (sa < 0) sa = i; i = nn; }
+    if (j < mm) { if (sb < 0) sb = j; j = mm; }
+    flush();
     return [aSegs, bSegs];
   }
 
-  const w = mm + 1;
-  const dp = new Uint32Array((nn + 1) * w);
-  for (let i = nn - 1; i >= 0; i--) {
-    const base = i * w, next = (i + 1) * w;
-    for (let j = mm - 1; j >= 0; j--) {
-      dp[base + j] = am.charCodeAt(i) === bm.charCodeAt(j)
-        ? dp[next + j + 1] + 1
-        : (dp[next + j] >= dp[base + j + 1] ? dp[next + j] : dp[base + j + 1]);
+  /* =========================================================
+     语言自动检测
+     ========================================================= */
+  function detectLang(text) {
+    const t = text.slice(0, 6000);
+    if (/<!DOCTYPE|<html[\s>]|<\/body>|<div[\s>]/i.test(t)) return "html";
+    const trimmed = t.trim();
+    if (/^[\[{]/.test(trimmed)) {
+      try { JSON.parse(trimmed); return "json"; } catch (e) { /* not json */ }
     }
+    if (/^\s*#include\s*[<"]|^\s*int\s+main\s*\(/m.test(t)) return "c";
+    if (/^\s*package\s+\w+|^\s*func\s+\w+\s*\(/m.test(t)) return "go";
+    if (/^\s*(public|private|protected)\s+(static\s+)?(class|interface|void|final)\b/m.test(t)) return "java";
+    if (/^\s*fn\s+\w+|let\s+mut\s+|^\s*use\s+\w+::/m.test(t)) return "rust";
+    if (/^\s*def\s+\w+\s*\(|^\s*from\s+[\w.]+\s+import\s+|^\s*class\s+\w+.*:\s*$/m.test(t)) return "py";
+    if (/^\s*(SELECT|INSERT\s+INTO|UPDATE\s+\w+\s+SET|CREATE\s+TABLE)\b/im.test(t)) return "sql";
+    if (/^\s*#!\s*\/bin\/(ba)?sh/m.test(t)) return "sh";
+    if (/=>|\bfunction\b|^\s*(const|let|var)\s+\w+\s*=/m.test(t)) return "js";
+    if (/@media|@import|^\s*[.#][\w-]+[^{]*\{/m.test(t)) return "css";
+    if (/^\s*[\w-]+:\s*\S/m.test(t)) return "yaml";
+    return "plain";
   }
 
-  let i = 0, j = 0, sa = -1, sb = -1;
-  const flush = () => {
-    if (sa >= 0 && i > sa) aSegs.push([sa + p, i + p]);
-    if (sb >= 0 && j > sb) bSegs.push([sb + p, j + p]);
-    sa = -1; sb = -1;
-  };
-  while (i < nn && j < mm) {
-    if (am.charCodeAt(i) === bm.charCodeAt(j)) { flush(); i++; j++; }
-    else if (dp[(i + 1) * w + j] >= dp[i * w + j + 1]) { if (sa < 0) sa = i; i++; }
-    else { if (sb < 0) sb = j; j++; }
+  /* =========================================================
+     渲染
+     ========================================================= */
+  function buildSide(text, info, lang) {
+    const lines = text.split("\n");
+    const useHl = lines.length <= MAX_HL_LINES && lang !== "plain";
+    const hl = useHl ? lexToLines(text, lang) : null;
+    let html = "", gut = "";
+
+    for (let i = 0; i < lines.length; i++) {
+      const inf = info[i];
+      const type = inf.type;
+      let lineCls = "";
+      let segCls = "del-seg";
+      if (type === "del") lineCls = " del";
+      else if (type === "ins") { lineCls = " ins"; segCls = "ins-seg"; }
+      else if (type === "mod") { lineCls = " mod-l"; }
+      else if (type === "modr") { lineCls = " mod-r"; segCls = "ins-seg"; }
+
+      let inner;
+      if (hl && hl[i]) {
+        inner = tokensToHtml(hl[i], inf.segs, segCls);
+      } else {
+        inner = tokensToHtml([["plain", lines[i]]], inf.segs, segCls);
+      }
+
+      html += '<div class="cl' + lineCls + '" data-i="' + i + '">' + inner + "</div>";
+      gut += '<div class="gl' + lineCls + '">' + (i + 1) + "</div>";
+    }
+    return { html: html, gut: gut };
   }
-  if (i < nn) { if (sa < 0) sa = i; i = nn; }
-  if (j < mm) { if (sb < 0) sb = j; j = mm; }
-  flush();
-  return [aSegs, bSegs];
-}
 
-/* =========================================================
-   语言自动检测
-   ========================================================= */
-function detectLang(text) {
-  const t = text.slice(0, 6000);
-  if (/<!DOCTYPE|<html[\s>]|<\/body>|<div[\s>]/i.test(t)) return "html";
-  const trimmed = t.trim();
-  if (/^[\[{]/.test(trimmed)) {
-    try { JSON.parse(trimmed); return "json"; } catch (e) { /* not json */ }
-  }
-  if (/^\s*#include\s*[<"]|^\s*int\s+main\s*\(/m.test(t)) return "c";
-  if (/^\s*package\s+\w+|^\s*func\s+\w+\s*\(/m.test(t)) return "go";
-  if (/^\s*(public|private|protected)\s+(static\s+)?(class|interface|void|final)\b/m.test(t)) return "java";
-  if (/^\s*fn\s+\w+|let\s+mut\s+|^\s*use\s+\w+::/m.test(t)) return "rust";
-  if (/^\s*def\s+\w+\s*\(|^\s*from\s+[\w.]+\s+import\s+|^\s*class\s+\w+.*:\s*$/m.test(t)) return "py";
-  if (/^\s*(SELECT|INSERT\s+INTO|UPDATE\s+\w+\s+SET|CREATE\s+TABLE)\b/im.test(t)) return "sql";
-  if (/^\s*#!\s*\/bin\/(ba)?sh/m.test(t)) return "sh";
-  if (/=>|\bfunction\b|^\s*(const|let|var)\s+\w+\s*=/m.test(t)) return "js";
-  if (/@media|@import|^\s*[.#][\w-]+[^{]*\{/m.test(t)) return "css";
-  if (/^\s*[\w-]+:\s*\S/m.test(t)) return "yaml";
-  return "plain";
-}
+  function render() {
+    const aText = taL.value;
+    const bText = taR.value;
+    const sL = taL.scrollTop, sR = taR.scrollTop;
+    const xL = taL.scrollLeft, xR = taR.scrollLeft;
 
-/* =========================================================
-   渲染
-   ========================================================= */
-function buildSide(text, info, lang) {
-  const lines = text.split("\n");
-  const useHl = lines.length <= MAX_HL_LINES && lang !== "plain";
-  const hl = useHl ? lexToLines(text, lang) : null;
-  let html = "", gut = "";
+    const langL = state.lang === "auto" ? detectLang(aText) : state.lang;
+    const langR = state.lang === "auto" ? detectLang(bText) : state.lang;
 
-  for (let i = 0; i < lines.length; i++) {
-    const inf = info[i];
-    const type = inf.type;
-    let lineCls = "";
-    let segCls = "del-seg";
-    if (type === "del") lineCls = " del";
-    else if (type === "ins") { lineCls = " ins"; segCls = "ins-seg"; }
-    else if (type === "mod") { lineCls = " mod-l"; }
-    else if (type === "modr") { lineCls = " mod-r"; segCls = "ins-seg"; }
+    const A = aText.split("\n");
+    const B = bText.split("\n");
+    const ka = A.map((l) => normLine(l, state.ignoreWs, state.ignoreCase));
+    const kb = B.map((l) => normLine(l, state.ignoreWs, state.ignoreCase));
 
-    let inner;
-    if (hl && hl[i]) {
-      inner = tokensToHtml(hl[i], inf.segs, segCls);
+    const align = alignLines(ka, kb);
+
+    const infoL = new Array(A.length);
+    const infoR = new Array(B.length);
+    for (let i = 0; i < A.length; i++) infoL[i] = { type: "eq", segs: [] };
+    for (let j = 0; j < B.length; j++) infoR[j] = { type: "eq", segs: [] };
+
+    const blocks = [];
+    let curBlock = null;
+    let eqCount = 0;
+
+    for (let idx = 0; idx < align.length; idx++) {
+      const al = align[idx];
+      if (al.t === "eq") {
+        eqCount++;
+        curBlock = null;
+        continue;
+      }
+      if (!curBlock) {
+        curBlock = { ai: al.ai, bi: al.bi };
+        blocks.push(curBlock);
+      } else {
+        if (curBlock.ai == null && al.ai != null) curBlock.ai = al.ai;
+        if (curBlock.bi == null && al.bi != null) curBlock.bi = al.bi;
+      }
+      if (al.t === "mod") {
+        infoL[al.ai].type = "mod";
+        infoR[al.bi].type = "modr";
+        const segs = computeSegs(A[al.ai], B[al.bi]);
+        infoL[al.ai].segs = segs[0];
+        infoR[al.bi].segs = segs[1];
+      } else if (al.t === "del") {
+        infoL[al.ai].type = "del";
+      } else if (al.t === "ins") {
+        infoR[al.bi].type = "ins";
+      }
+    }
+
+    // 对齐映射（用于滚动同步）
+    const mapL = new Int32Array(A.length).fill(-1);
+    const mapR = new Int32Array(B.length).fill(-1);
+    let pa = 0, pb = 0;
+    for (let i = 0; i < align.length; i++) {
+      const al = align[i];
+      if (al.ai != null && al.bi != null) {
+        mapL[al.ai] = al.bi; mapR[al.bi] = al.ai;
+        pa = al.ai; pb = al.bi;
+      } else if (al.ai != null) {
+        mapL[al.ai] = pb;
+      } else if (al.bi != null) {
+        mapR[al.bi] = pa;
+      }
+    }
+    for (let i = 0; i < mapL.length; i++) if (mapL[i] < 0) mapL[i] = i < 1 ? 0 : mapL[i - 1];
+    for (let j = 0; j < mapR.length; j++) if (mapR[j] < 0) mapR[j] = j < 1 ? 0 : mapR[j - 1];
+
+    state.mapL = mapL;
+    state.mapR = mapR;
+    state.blocks = blocks;
+
+    const resL = buildSide(aText, infoL, langL);
+    const resR = buildSide(bText, infoR, langR);
+
+    codeL.innerHTML = resL.html;
+    codeR.innerHTML = resR.html;
+    gutL.innerHTML = resL.gut;
+    gutR.innerHTML = resR.gut;
+
+    // 恢复滚动位置
+    taL.scrollTop = sL; taR.scrollTop = sR;
+    taL.scrollLeft = xL; taR.scrollLeft = xR;
+    syncLayer("L"); syncLayer("R");
+
+    // 统计
+    let add = 0, del = 0;
+    for (let i = 0; i < A.length; i++) {
+      if (infoL[i].type === "del" || infoL[i].type === "mod") del++;
+    }
+    for (let j = 0; j < B.length; j++) {
+      if (infoR[j].type === "ins" || infoR[j].type === "modr") add++;
+    }
+    const total = A.length + B.length;
+    const sim = total === 0 ? 100 : (2 * eqCount / total) * 100;
+
+    $("stAdd").textContent = "+" + add;
+    $("stDel").textContent = "−" + del;
+    $("stSim").textContent = sim.toFixed(1) + "%";
+    $("stBlk").textContent = blocks.length;
+    $("metaL").textContent = A.length + " 行 · " + langLabel(langL);
+    $("metaR").textContent = B.length + " 行 · " + langLabel(langR);
+
+    if (blocks.length === 0) {
+      $("navInfo").textContent = "0 / 0";
+      state.cur = -1;
     } else {
-      inner = tokensToHtml([["plain", lines[i]]], inf.segs, segCls);
-    }
-
-    html += '<div class="cl' + lineCls + '" data-i="' + i + '">' + inner + "</div>";
-    gut += '<div class="gl' + lineCls + '">' + (i + 1) + "</div>";
-  }
-  return { html: html, gut: gut };
-}
-
-function render() {
-  const aText = taL.value;
-  const bText = taR.value;
-  const sL = taL.scrollTop, sR = taR.scrollTop;
-  const xL = taL.scrollLeft, xR = taR.scrollLeft;
-
-  const langL = state.lang === "auto" ? detectLang(aText) : state.lang;
-  const langR = state.lang === "auto" ? detectLang(bText) : state.lang;
-
-  const A = aText.split("\n");
-  const B = bText.split("\n");
-  const ka = A.map((l) => normLine(l, state.ignoreWs, state.ignoreCase));
-  const kb = B.map((l) => normLine(l, state.ignoreWs, state.ignoreCase));
-
-  const align = alignLines(ka, kb);
-
-  const infoL = new Array(A.length);
-  const infoR = new Array(B.length);
-  for (let i = 0; i < A.length; i++) infoL[i] = { type: "eq", segs: [] };
-  for (let j = 0; j < B.length; j++) infoR[j] = { type: "eq", segs: [] };
-
-  const blocks = [];
-  let curBlock = null;
-  let eqCount = 0;
-
-  for (let idx = 0; idx < align.length; idx++) {
-    const al = align[idx];
-    if (al.t === "eq") {
-      eqCount++;
-      curBlock = null;
-      continue;
-    }
-    if (!curBlock) {
-      curBlock = { ai: al.ai, bi: al.bi };
-      blocks.push(curBlock);
-    } else {
-      if (curBlock.ai == null && al.ai != null) curBlock.ai = al.ai;
-      if (curBlock.bi == null && al.bi != null) curBlock.bi = al.bi;
-    }
-    if (al.t === "mod") {
-      infoL[al.ai].type = "mod";
-      infoR[al.bi].type = "modr";
-      const segs = computeSegs(A[al.ai], B[al.bi]);
-      infoL[al.ai].segs = segs[0];
-      infoR[al.bi].segs = segs[1];
-    } else if (al.t === "del") {
-      infoL[al.ai].type = "del";
-    } else if (al.t === "ins") {
-      infoR[al.bi].type = "ins";
+      if (state.cur >= blocks.length) state.cur = blocks.length - 1;
+      $("navInfo").textContent = (state.cur >= 0 ? state.cur + 1 : 0) + " / " + blocks.length;
     }
   }
 
-  // 对齐映射（用于滚动同步）
-  const mapL = new Int32Array(A.length).fill(-1);
-  const mapR = new Int32Array(B.length).fill(-1);
-  let pa = 0, pb = 0;
-  for (let i = 0; i < align.length; i++) {
-    const al = align[i];
-    if (al.ai != null && al.bi != null) {
-      mapL[al.ai] = al.bi; mapR[al.bi] = al.ai;
-      pa = al.ai; pb = al.bi;
-    } else if (al.ai != null) {
-      mapL[al.ai] = pb;
-    } else if (al.bi != null) {
-      mapR[al.bi] = pa;
-    }
-  }
-  for (let i = 0; i < mapL.length; i++) if (mapL[i] < 0) mapL[i] = i < 1 ? 0 : mapL[i - 1];
-  for (let j = 0; j < mapR.length; j++) if (mapR[j] < 0) mapR[j] = j < 1 ? 0 : mapR[j - 1];
-
-  state.mapL = mapL;
-  state.mapR = mapR;
-  state.blocks = blocks;
-
-  const resL = buildSide(aText, infoL, langL);
-  const resR = buildSide(bText, infoR, langR);
-
-  codeL.innerHTML = resL.html;
-  codeR.innerHTML = resR.html;
-  gutL.innerHTML = resL.gut;
-  gutR.innerHTML = resR.gut;
-
-  // 恢复滚动位置
-  taL.scrollTop = sL; taR.scrollTop = sR;
-  taL.scrollLeft = xL; taR.scrollLeft = xR;
-  syncLayer("L"); syncLayer("R");
-
-  // 统计
-  let add = 0, del = 0;
-  for (let i = 0; i < A.length; i++) {
-    if (infoL[i].type === "del" || infoL[i].type === "mod") del++;
-  }
-  for (let j = 0; j < B.length; j++) {
-    if (infoR[j].type === "ins" || infoR[j].type === "modr") add++;
-  }
-  const total = A.length + B.length;
-  const sim = total === 0 ? 100 : (2 * eqCount / total) * 100;
-
-  $("stAdd").textContent = "+" + add;
-  $("stDel").textContent = "−" + del;
-  $("stSim").textContent = sim.toFixed(1) + "%";
-  $("stBlk").textContent = blocks.length;
-  $("metaL").textContent = A.length + " 行 · " + langLabel(langL);
-  $("metaR").textContent = B.length + " 行 · " + langLabel(langR);
-
-  if (blocks.length === 0) {
-    $("navInfo").textContent = "0 / 0";
-    state.cur = -1;
-  } else {
-    if (state.cur >= blocks.length) state.cur = blocks.length - 1;
-    $("navInfo").textContent = (state.cur >= 0 ? state.cur + 1 : 0) + " / " + blocks.length;
-  }
-}
-
-function langLabel(l) {
-  const m = {
-    js: "JavaScript", ts: "TypeScript", py: "Python", html: "HTML", xml: "XML",
-    css: "CSS", json: "JSON", sql: "SQL", sh: "Shell", java: "Java", c: "C/C++",
-    cpp: "C++", go: "Go", rust: "Rust", php: "PHP", yaml: "YAML", plain: "纯文本",
-  };
-  return m[l] || l;
-}
-
-/* =========================================================
-   滚动同步
-   ========================================================= */
-let programmatic = { L: null, R: null };
-
-function syncLayer(side) {
-  const ta = side === "L" ? taL : taR;
-  const layer = side === "L" ? codeL.parentElement : codeR.parentElement;
-  const gut = side === "L" ? gutL : gutR;
-  layer.scrollTop = ta.scrollTop;
-  layer.scrollLeft = ta.scrollLeft;
-  gut.style.transform = "translateY(" + (-ta.scrollTop) + "px)";
-}
-
-function onScroll(side) {
-  const ta = side === "L" ? taL : taR;
-  syncLayer(side);
-
-  if (!state.sync) return;
-  if (programmatic[side] !== null && Math.abs(ta.scrollTop - programmatic[side]) < 2) {
-    programmatic[side] = null;
-    return;
-  }
-  programmatic[side] = null;
-
-  const otherSide = side === "L" ? "R" : "L";
-  const other = side === "L" ? taR : taL;
-  const map = side === "L" ? state.mapL : state.mapR;
-  if (!map || map.length === 0) return;
-
-  let line = Math.floor((ta.scrollTop - PADY) / LH);
-  if (line < 0) line = 0;
-  if (line > map.length - 1) line = map.length - 1;
-
-  let target = map[line];
-  if (target < 0) target = 0;
-
-  const want = PADY + target * LH;
-  if (Math.abs(other.scrollTop - want) > 2) {
-    other.scrollTop = want;
-    other.scrollLeft = ta.scrollLeft;
-    programmatic[otherSide] = other.scrollTop;
-    syncLayer(otherSide);
-  }
-}
-
-taL.addEventListener("scroll", () => onScroll("L"), { passive: true });
-taR.addEventListener("scroll", () => onScroll("R"), { passive: true });
-
-/* =========================================================
-   差异导航
-   ========================================================= */
-function scrollPairTo(aLine, bLine) {
-  const go = (ta, line) => {
-    if (line == null || line < 0) return;
-    const top = PADY + line * LH;
-    const target = top - ta.clientHeight * 0.35;
-    ta.scrollTop = Math.max(0, target);
-  };
-  go(taL, aLine);
-  go(taR, bLine);
-  programmatic.L = taL.scrollTop;
-  programmatic.R = taR.scrollTop;
-  syncLayer("L");
-  syncLayer("R");
-}
-
-function flashLine(side, idx) {
-  if (idx == null || idx < 0) return;
-  const root = side === "L" ? codeL : codeR;
-  const el = root.querySelector('.cl[data-i="' + idx + '"]');
-  if (!el) return;
-  el.classList.remove("flash");
-  void el.offsetWidth;
-  el.classList.add("flash");
-}
-
-function goDiff(dir) {
-  const blocks = state.blocks;
-  if (!blocks.length) { toast("两个版本没有差异"); return; }
-  if (state.cur < 0) {
-    state.cur = dir > 0 ? 0 : blocks.length - 1;
-  } else {
-    state.cur = (state.cur + dir + blocks.length) % blocks.length;
-  }
-  const b = blocks[state.cur];
-  const aLine = b.ai != null ? b.ai : (b.bi != null ? state.mapR[b.bi] : 0);
-  const bLine = b.bi != null ? b.bi : (b.ai != null ? state.mapL[b.ai] : 0);
-  scrollPairTo(aLine, bLine);
-  flashLine("L", aLine);
-  flashLine("R", bLine);
-  $("navInfo").textContent = (state.cur + 1) + " / " + blocks.length;
-}
-
-/* =========================================================
-   交互事件
-   ========================================================= */
-function scheduleRender() {
-  clearTimeout(state.timer);
-  state.timer = setTimeout(render, 160);
-}
-
-taL.addEventListener("input", scheduleRender);
-taR.addEventListener("input", scheduleRender);
-
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Tab") {
-    const ta = document.activeElement;
-    if (ta === taL || ta === taR) {
-      e.preventDefault();
-      const s = ta.selectionStart, en = ta.selectionEnd;
-      ta.value = ta.value.slice(0, s) + "  " + ta.value.slice(en);
-      ta.selectionStart = ta.selectionEnd = s + 2;
-      scheduleRender();
-    }
-  }
-  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
-    e.preventDefault();
-    clearTimeout(state.timer);
-    render();
-    toast("已重新比对");
-  }
-  if (e.altKey && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
-    e.preventDefault();
-    goDiff(e.key === "ArrowDown" ? 1 : -1);
-  }
-});
-
-$("btnPrev").addEventListener("click", () => goDiff(-1));
-$("btnNext").addEventListener("click", () => goDiff(1));
-
-$("lang").addEventListener("change", (e) => {
-  state.lang = e.target.value;
-  render();
-});
-
-function bindToggle(id, key) {
-  const el = $(id);
-  el.addEventListener("click", () => {
-    state[key] = !state[key];
-    el.classList.toggle("on", state[key]);
-    render();
-  });
-}
-bindToggle("btnWs", "ignoreWs");
-bindToggle("btnCase", "ignoreCase");
-bindToggle("btnSync", "sync");
-
-$("btnSwap").addEventListener("click", () => {
-  const a = taL.value;
-  taL.value = taR.value;
-  taR.value = a;
-  render();
-  toast("已交换左右内容");
-});
-
-$("btnClear").addEventListener("click", () => {
-  taL.value = "";
-  taR.value = "";
-  render();
-});
-
-$("clearL").addEventListener("click", () => { taL.value = ""; render(); });
-$("clearR").addEventListener("click", () => { taR.value = ""; render(); });
-
-function copyText(text, tip) {
-  if (!text) { toast("没有可复制的内容"); return; }
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).then(() => toast(tip), () => fallbackCopy(text, tip));
-  } else {
-    fallbackCopy(text, tip);
-  }
-}
-function fallbackCopy(text, tip) {
-  const ta = document.createElement("textarea");
-  ta.value = text;
-  ta.style.position = "fixed";
-  ta.style.opacity = "0";
-  document.body.appendChild(ta);
-  ta.select();
-  try { document.execCommand("copy"); toast(tip); } catch (e) { toast("复制失败"); }
-  document.body.removeChild(ta);
-}
-
-$("copyL").addEventListener("click", () => copyText(taL.value, "已复制原始代码"));
-$("copyR").addEventListener("click", () => copyText(taR.value, "已复制修改代码"));
-
-$("btnExport").addEventListener("click", () => {
-  const A = taL.value.split("\n");
-  const B = taR.value.split("\n");
-  const ka = A.map((l) => normLine(l, state.ignoreWs, state.ignoreCase));
-  const kb = B.map((l) => normLine(l, state.ignoreWs, state.ignoreCase));
-  const align = alignLines(ka, kb);
-  const out = ["--- 原始版本", "+++ 修改版本"];
-  for (let i = 0; i < align.length; i++) {
-    const al = align[i];
-    if (al.t === "eq") out.push("  " + A[al.ai]);
-    else if (al.t === "del") out.push("- " + A[al.ai]);
-    else if (al.t === "ins") out.push("+ " + B[al.bi]);
-    else { out.push("- " + A[al.ai]); out.push("+ " + B[al.bi]); }
-  }
-  copyText(out.join("\n"), "差异文本已导出到剪贴板");
-});
-
-/* 拖放文件 */
-function bindDrop(pane, ta) {
-  const el = pane;
-  el.addEventListener("dragover", (e) => { e.preventDefault(); e.stopPropagation(); });
-  el.addEventListener("drop", (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const f = e.dataTransfer.files && e.dataTransfer.files[0];
-    if (!f) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      ta.value = String(reader.result || "");
-      render();
-      toast("已载入 " + f.name);
+  function langLabel(l) {
+    const m = {
+      js: "JavaScript", ts: "TypeScript", py: "Python", html: "HTML", xml: "XML",
+      css: "CSS", json: "JSON", sql: "SQL", sh: "Shell", java: "Java", c: "C/C++",
+      cpp: "C++", go: "Go", rust: "Rust", php: "PHP", yaml: "YAML", plain: "纯文本",
     };
-    reader.readAsText(f);
-  });
-}
-bindDrop($("paneL"), taL);
-bindDrop($("paneR"), taR);
-
-/* 分隔条拖动 */
-(function initSplitter() {
-  const sp = $("splitter");
-  let dragging = false;
-  sp.addEventListener("pointerdown", (e) => {
-    dragging = true;
-    document.body.classList.add("dragging");
-    try { sp.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
-  });
-  sp.addEventListener("pointermove", (e) => {
-    if (!dragging) return;
-    const rect = mainEl.getBoundingClientRect();
-    let pct = (e.clientX - rect.left) / rect.width;
-    pct = Math.max(0.18, Math.min(0.82, pct));
-    mainEl.style.gridTemplateColumns = pct + "fr 9px " + (1 - pct) + "fr";
-  });
-  const stop = () => {
-    dragging = false;
-    document.body.classList.remove("dragging");
-  };
-  sp.addEventListener("pointerup", stop);
-  sp.addEventListener("pointercancel", stop);
-  window.addEventListener("pointerup", stop);
-})();
-
-/* =========================================================
-   示例数据
-   ========================================================= */
-const SAMPLE_L = `// 订单服务 · v1.2
-import { db } from './core/db.js';
-
-const TAX_RATE = 0.08;
-
-export async function createOrder(userId, items) {
-  if (!items || items.length === 0) {
-    throw new Error('订单不能为空');
+    return m[l] || l;
   }
 
-  const total = items.reduce((sum, it) => sum + it.price * it.qty, 0);
+  /* =========================================================
+     滚动同步
+     ========================================================= */
+  let programmatic = { L: null, R: null };
 
-  const order = {
-    id: Date.now(),
-    userId,
-    items,
-    total,
-    status: 'pending',
-    createdAt: new Date().toISOString()
-  };
-
-  await db.insert('orders', order);
-  return order;
-}`;
-
-const SAMPLE_R = `// 订单服务 · v1.3
-import { db } from './core/db.js';
-import { validateCoupon } from './promo.js';
-
-const TAX_RATE = 0.09;
-
-export async function createOrder(userId, items, coupon) {
-  if (!Array.isArray(items) || items.length === 0) {
-    throw new Error('订单不能为空');
+  function syncLayer(side) {
+    const ta = side === "L" ? taL : taR;
+    const layer = side === "L" ? codeL.parentElement : codeR.parentElement;
+    const gut = side === "L" ? gutL : gutR;
+    layer.scrollTop = ta.scrollTop;
+    layer.scrollLeft = ta.scrollLeft;
+    gut.style.transform = "translateY(" + (-ta.scrollTop) + "px)";
   }
 
-  const subtotal = items.reduce((sum, it) => sum + it.price * it.qty, 0);
-  const discount = coupon ? validateCoupon(coupon, subtotal) : 0;
-  const total = (subtotal - discount) * (1 + TAX_RATE);
+  function onScroll(side) {
+    const ta = side === "L" ? taL : taR;
+    syncLayer(side);
 
-  const order = {
-    id: Date.now(),
-    userId,
-    items,
-    subtotal,
-    discount,
-    total,
-    status: 'pending',
-    createdAt: new Date().toISOString()
-  };
+    if (!state.sync) return;
+    if (programmatic[side] !== null && Math.abs(ta.scrollTop - programmatic[side]) < 2) {
+      programmatic[side] = null;
+      return;
+    }
+    programmatic[side] = null;
 
-  await db.insert('orders', order);
-  return order;
-}`;
+    const otherSide = side === "L" ? "R" : "L";
+    const other = side === "L" ? taR : taL;
+    const map = side === "L" ? state.mapL : state.mapR;
+    if (!map || map.length === 0) return;
 
-$("btnSample").addEventListener("click", () => {
+    let line = Math.floor((ta.scrollTop - PADY) / LH);
+    if (line < 0) line = 0;
+    if (line > map.length - 1) line = map.length - 1;
+
+    let target = map[line];
+    if (target < 0) target = 0;
+
+    const want = PADY + target * LH;
+    if (Math.abs(other.scrollTop - want) > 2) {
+      other.scrollTop = want;
+      other.scrollLeft = ta.scrollLeft;
+      programmatic[otherSide] = other.scrollTop;
+      syncLayer(otherSide);
+    }
+  }
+
+  taL.addEventListener("scroll", () => onScroll("L"), { passive: true });
+  taR.addEventListener("scroll", () => onScroll("R"), { passive: true });
+
+  /* =========================================================
+     差异导航
+     ========================================================= */
+  function scrollPairTo(aLine, bLine) {
+    const go = (ta, line) => {
+      if (line == null || line < 0) return;
+      const top = PADY + line * LH;
+      const target = top - ta.clientHeight * 0.35;
+      ta.scrollTop = Math.max(0, target);
+    };
+    go(taL, aLine);
+    go(taR, bLine);
+    programmatic.L = taL.scrollTop;
+    programmatic.R = taR.scrollTop;
+    syncLayer("L");
+    syncLayer("R");
+  }
+
+  function flashLine(side, idx) {
+    if (idx == null || idx < 0) return;
+    const root = side === "L" ? codeL : codeR;
+    const el = root.querySelector('.cl[data-i="' + idx + '"]');
+    if (!el) return;
+    el.classList.remove("flash");
+    void el.offsetWidth;
+    el.classList.add("flash");
+  }
+
+  function goDiff(dir) {
+    const blocks = state.blocks;
+    if (!blocks.length) { toast("两个版本没有差异"); return; }
+    if (state.cur < 0) {
+      state.cur = dir > 0 ? 0 : blocks.length - 1;
+    } else {
+      state.cur = (state.cur + dir + blocks.length) % blocks.length;
+    }
+    const b = blocks[state.cur];
+    const aLine = b.ai != null ? b.ai : (b.bi != null ? state.mapR[b.bi] : 0);
+    const bLine = b.bi != null ? b.bi : (b.ai != null ? state.mapL[b.ai] : 0);
+    scrollPairTo(aLine, bLine);
+    flashLine("L", aLine);
+    flashLine("R", bLine);
+    $("navInfo").textContent = (state.cur + 1) + " / " + blocks.length;
+  }
+
+  /* =========================================================
+     交互事件
+     ========================================================= */
+  function scheduleRender() {
+    clearTimeout(state.timer);
+    state.timer = setTimeout(render, 160);
+  }
+
+  taL.addEventListener("input", scheduleRender);
+  taR.addEventListener("input", scheduleRender);
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Tab") {
+      const ta = document.activeElement;
+      if (ta === taL || ta === taR) {
+        e.preventDefault();
+        const s = ta.selectionStart, en = ta.selectionEnd;
+        ta.value = ta.value.slice(0, s) + "  " + ta.value.slice(en);
+        ta.selectionStart = ta.selectionEnd = s + 2;
+        scheduleRender();
+      }
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+      e.preventDefault();
+      clearTimeout(state.timer);
+      render();
+      toast("已重新比对");
+    }
+    if (e.altKey && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+      e.preventDefault();
+      goDiff(e.key === "ArrowDown" ? 1 : -1);
+    }
+  });
+
+  $("btnPrev").addEventListener("click", () => goDiff(-1));
+  $("btnNext").addEventListener("click", () => goDiff(1));
+
+  $("lang").addEventListener("change", (e) => {
+    state.lang = e.target.value;
+    render();
+  });
+
+  function bindToggle(id, key) {
+    const el = $(id);
+    el.addEventListener("click", () => {
+      state[key] = !state[key];
+      el.classList.toggle("on", state[key]);
+      render();
+    });
+  }
+  bindToggle("btnWs", "ignoreWs");
+  bindToggle("btnCase", "ignoreCase");
+  bindToggle("btnSync", "sync");
+
+  $("btnSwap").addEventListener("click", () => {
+    const a = taL.value;
+    taL.value = taR.value;
+    taR.value = a;
+    render();
+    toast("已交换左右内容");
+  });
+
+  $("btnClear").addEventListener("click", () => {
+    taL.value = "";
+    taR.value = "";
+    render();
+  });
+
+  $("clearL").addEventListener("click", () => { taL.value = ""; render(); });
+  $("clearR").addEventListener("click", () => { taR.value = ""; render(); });
+
+  function copyText(text, tip) {
+    if (!text) { toast("没有可复制的内容"); return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => toast(tip), () => fallbackCopy(text, tip));
+    } else {
+      fallbackCopy(text, tip);
+    }
+  }
+  function fallbackCopy(text, tip) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); toast(tip); } catch (e) { toast("复制失败"); }
+    document.body.removeChild(ta);
+  }
+
+  $("copyL").addEventListener("click", () => copyText(taL.value, "已复制原始代码"));
+  $("copyR").addEventListener("click", () => copyText(taR.value, "已复制修改代码"));
+
+  $("btnExport").addEventListener("click", () => {
+    const A = taL.value.split("\n");
+    const B = taR.value.split("\n");
+    const ka = A.map((l) => normLine(l, state.ignoreWs, state.ignoreCase));
+    const kb = B.map((l) => normLine(l, state.ignoreWs, state.ignoreCase));
+    const align = alignLines(ka, kb);
+    const out = ["--- 原始版本", "+++ 修改版本"];
+    for (let i = 0; i < align.length; i++) {
+      const al = align[i];
+      if (al.t === "eq") out.push("  " + A[al.ai]);
+      else if (al.t === "del") out.push("- " + A[al.ai]);
+      else if (al.t === "ins") out.push("+ " + B[al.bi]);
+      else { out.push("- " + A[al.ai]); out.push("+ " + B[al.bi]); }
+    }
+    copyText(out.join("\n"), "差异文本已导出到剪贴板");
+  });
+
+  /* 拖放文件 */
+  function bindDrop(pane, ta) {
+    const el = pane;
+    el.addEventListener("dragover", (e) => { e.preventDefault(); e.stopPropagation(); });
+    el.addEventListener("drop", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const f = e.dataTransfer.files && e.dataTransfer.files[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        ta.value = String(reader.result || "");
+        render();
+        toast("已载入 " + f.name);
+      };
+      reader.readAsText(f);
+    });
+  }
+  bindDrop($("paneL"), taL);
+  bindDrop($("paneR"), taR);
+
+  /* 分隔条拖动 */
+  (function initSplitter() {
+    const sp = $("splitter");
+    let dragging = false;
+    sp.addEventListener("pointerdown", (e) => {
+      dragging = true;
+      document.body.classList.add("dragging");
+      try { sp.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    });
+    sp.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      const rect = mainEl.getBoundingClientRect();
+      let pct = (e.clientX - rect.left) / rect.width;
+      pct = Math.max(0.18, Math.min(0.82, pct));
+      mainEl.style.gridTemplateColumns = pct + "fr 9px " + (1 - pct) + "fr";
+    });
+    const stop = () => {
+      dragging = false;
+      document.body.classList.remove("dragging");
+    };
+    sp.addEventListener("pointerup", stop);
+    sp.addEventListener("pointercancel", stop);
+    window.addEventListener("pointerup", stop);
+  })();
+
+  /* =========================================================
+     示例数据
+     ========================================================= */
+  const SAMPLE_L = `// 订单服务 · v1.2
+  import { db } from './core/db.js';
+
+  const TAX_RATE = 0.08;
+
+  export async function createOrder(userId, items) {
+    if (!items || items.length === 0) {
+      throw new Error('订单不能为空');
+    }
+
+    const total = items.reduce((sum, it) => sum + it.price * it.qty, 0);
+
+    const order = {
+      id: Date.now(),
+      userId,
+      items,
+      total,
+      status: 'pending',
+      createdAt: new Date().toISOString()
+    };
+
+    await db.insert('orders', order);
+    return order;
+  }`;
+
+  const SAMPLE_R = `// 订单服务 · v1.3
+  import { db } from './core/db.js';
+  import { validateCoupon } from './promo.js';
+
+  const TAX_RATE = 0.09;
+
+  export async function createOrder(userId, items, coupon) {
+    if (!Array.isArray(items) || items.length === 0) {
+      throw new Error('订单不能为空');
+    }
+
+    const subtotal = items.reduce((sum, it) => sum + it.price * it.qty, 0);
+    const discount = coupon ? validateCoupon(coupon, subtotal) : 0;
+    const total = (subtotal - discount) * (1 + TAX_RATE);
+
+    const order = {
+      id: Date.now(),
+      userId,
+      items,
+      subtotal,
+      discount,
+      total,
+      status: 'pending',
+      createdAt: new Date().toISOString()
+    };
+
+    await db.insert('orders', order);
+    return order;
+  }`;
+
+  $("btnSample").addEventListener("click", () => {
+    taL.value = SAMPLE_L;
+    taR.value = SAMPLE_R;
+    render();
+    toast("已载入示例");
+  });
+
+  /* =========================================================
+     启动
+     ========================================================= */
   taL.value = SAMPLE_L;
   taR.value = SAMPLE_R;
   render();
-  toast("已载入示例");
-});
 
-/* =========================================================
-   启动
-   ========================================================= */
-taL.value = SAMPLE_L;
-taR.value = SAMPLE_R;
-render();
-
-window.addEventListener("resize", () => {
-  syncLayer("L");
-  syncLayer("R");
-});
-</script>
-
-
-</body></html>
+  window.addEventListener("resize", () => {
+    syncLayer("L");
+    syncLayer("R");
+  });
+  </script>
+</body>
+</html>

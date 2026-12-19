@@ -28,7 +28,85 @@ const PATHS = {
   markdown: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15V9l3 3 3-3v6"/><path d="M17 9v6"/><path d="m15 13 2 2 2-2"/>',
   calculator: '<rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="8" y2="11"/><line x1="12" y1="11" x2="12" y2="11"/><line x1="16" y1="11" x2="16" y2="11"/><line x1="8" y1="15" x2="8" y2="15"/><line x1="12" y1="15" x2="12" y2="15"/><line x1="16" y1="15" x2="16" y2="18"/><line x1="8" y1="19" x2="8" y2="19"/><line x1="12" y1="19" x2="12" y2="19"/>',
   globe: '<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10.5 15.3 15.3 0 0 1-4 10.5 15.3 15.3 0 0 1-4-10.5A15.3 15.3 0 0 1 12 2z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+  moon: '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
 };
+
+/* ---------- 月之暗面 / 月之明面 ---------- */
+const THEME_KEY = 'theme';
+const THEME_META_LIGHT = '#f2f2f7';
+const THEME_META_DARK = '#000000';
+
+function storedTheme() {
+  try {
+    const value = localStorage.getItem(THEME_KEY);
+    return value === 'light' || value === 'dark' ? value : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+export function currentTheme() {
+  const pinned = document.documentElement.dataset.theme;
+  if (pinned === 'light' || pinned === 'dark') return pinned;
+  return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+function syncThemeColor(theme) {
+  const metas = document.querySelectorAll('meta[name="theme-color"]');
+  metas.forEach((meta, index) => {
+    if (index === 0) {
+      meta.removeAttribute('media');
+      meta.setAttribute('content', theme === 'dark' ? THEME_META_DARK : THEME_META_LIGHT);
+    } else {
+      meta.remove();
+    }
+  });
+}
+
+function syncThemeButtons(theme) {
+  const dark = theme === 'dark';
+  document.querySelectorAll('.theme-toggle').forEach((button) => {
+    button.dataset.themeState = theme;
+    button.setAttribute('aria-pressed', String(dark));
+    button.setAttribute('aria-label', dark ? '切换到月之明面' : '切换到月之暗面');
+    button.title = dark ? '切换到月之明面' : '切换到月之暗面';
+    button.innerHTML = `${iconSvg('sun', 'theme-icon theme-icon--sun')}${iconSvg('moon', 'theme-icon theme-icon--moon')}`;
+  });
+}
+
+export function applyTheme(theme, { persist = true } = {}) {
+  const root = document.documentElement;
+  if (theme === 'light' || theme === 'dark') {
+    root.dataset.theme = theme;
+  } else {
+    delete root.dataset.theme;
+  }
+  if (persist) {
+    try {
+      if (theme === 'light' || theme === 'dark') localStorage.setItem(THEME_KEY, theme);
+      else localStorage.removeItem(THEME_KEY);
+    } catch (error) {
+      /* private mode: keep the session-only theme */
+    }
+  }
+  syncThemeColor(theme || currentTheme());
+  syncThemeButtons(theme || currentTheme());
+}
+
+function mountThemeToggles() {
+  document.querySelectorAll('.toolbar').forEach((toolbar) => {
+    if (toolbar.querySelector('.theme-toggle')) return;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'theme-toggle';
+    button.addEventListener('click', () => {
+      applyTheme(currentTheme() === 'dark' ? 'light' : 'dark');
+    });
+    toolbar.append(button);
+  });
+  syncThemeButtons(currentTheme());
+}
 
 export const NAV = [
   { id: 'home', label: '首页', href: '/', icon: 'home' },
@@ -50,8 +128,9 @@ export const NAV = [
   { id: 'ip', label: 'IP/DNS', href: '/tools/ip/', icon: 'globe' },
 ];
 
-export function iconSvg(name) {
-  return `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${PATHS[name] || ''}</svg>`;
+export function iconSvg(name, extraClass = '') {
+  const cls = extraClass ? `icon ${extraClass}` : 'icon';
+  return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${PATHS[name] || ''}</svg>`;
 }
 
 function isActive(item) {
@@ -84,6 +163,21 @@ function renderTabbar() {
     <a class="tab" href="${item.href}" aria-label="${item.label}"${isActive(item) ? ' aria-current="page"' : ''}>
       ${iconSvg(item.icon)}<span>${item.label}</span>
     </a>`).join('');
+}
+
+/* 应用已保存的主题（细小的 head 内联脚本已提前做过一次，避免闪烁） */
+applyTheme(storedTheme(), { persist: false });
+mountThemeToggles();
+
+if (typeof window.matchMedia === 'function') {
+  const media = window.matchMedia('(prefers-color-scheme: dark)');
+  const onChange = () => {
+    if (storedTheme()) return;
+    syncThemeColor(currentTheme());
+    syncThemeButtons(currentTheme());
+  };
+  if (media.addEventListener) media.addEventListener('change', onChange);
+  else if (media.addListener) media.addListener(onChange);
 }
 
 renderSidebar();

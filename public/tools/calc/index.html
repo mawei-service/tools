@@ -3,12 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
   <meta name="description" content="基础计算器与单位换算：长度、重量、温度、字节离线换算，汇率联网获取并带离线参考表。">
   <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <title>计算器与换算 · Tools</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/assets/css/style.css?v=8">
+  <link rel="stylesheet" href="/assets/css/style.css?v=9">
   <style>
     body[data-page="calc"] .calc-workspace { display: grid; gap: var(--space-5); }
     body[data-page="calc"] .calc-head { display: grid; gap: var(--space-1); }
@@ -297,7 +299,7 @@
 
   <nav class="tabbar glass" id="site-tabbar" aria-label="底部导航"></nav>
 
-  <script src="/assets/js/nav.js?v=8" type="module"></script>
+  <script src="/assets/js/nav.js?v=9" type="module"></script>
   <script type="module">
     /* ==================== 数字格式化 ==================== */
     function groupNumber(rounded) {

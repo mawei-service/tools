@@ -91,6 +91,10 @@
   --dur-fast: 0.15s;
 }
 
+/* Manual theme: keep native controls and scrollbars in sync */
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
 /* ---------- Tokens: dark (automatic) ---------- */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -282,6 +286,44 @@ button { font-family: inherit; }
   font-weight: 700;
   letter-spacing: -0.02em;
   text-decoration: none;
+}
+
+/* 月之暗面 / 月之明面 切换 */
+.theme-toggle {
+  position: relative;
+  margin-left: auto;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--label-2);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background var(--dur-fast) ease, color var(--dur-fast) ease, transform var(--dur-fast) ease-out;
+}
+
+.theme-toggle:hover { background: var(--fill-2); color: var(--label); }
+.theme-toggle:active { transform: scale(0.92); }
+
+.theme-toggle .theme-icon {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  transition: opacity 0.18s ease, transform 0.4s var(--ease-sheet);
+}
+
+.theme-toggle[data-theme-state="light"] .theme-icon--sun { opacity: 0; transform: rotate(-90deg) scale(0.4); }
+.theme-toggle[data-theme-state="light"] .theme-icon--moon { opacity: 1; transform: rotate(0deg) scale(1); }
+.theme-toggle[data-theme-state="dark"] .theme-icon--sun { opacity: 1; transform: rotate(0deg) scale(1); }
+.theme-toggle[data-theme-state="dark"] .theme-icon--moon { opacity: 0; transform: rotate(90deg) scale(0.4); }
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-toggle .theme-icon { transition: none; }
 }
 
 .screen {
