@@ -7,7 +7,92 @@
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <title>Unix 时间戳 · Tools</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/assets/css/style.css?v=5">
+  <link rel="stylesheet" href="/assets/css/style.css?v=7">
+  <style>
+    body[data-page="timestamp"] .timestamp-layout {
+      display: grid;
+      gap: var(--space-4);
+    }
+
+    body[data-page="timestamp"] .zone-list {
+      display: grid;
+      overflow: hidden;
+      border-radius: var(--radius-md);
+      background: var(--fill-2);
+    }
+
+    body[data-page="timestamp"] .zone-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-4);
+      padding: var(--space-3) var(--space-4);
+    }
+
+    body[data-page="timestamp"] .zone-row + .zone-row {
+      border-top: 0.5px solid var(--separator);
+    }
+
+    body[data-page="timestamp"] .zone-meta {
+      display: grid;
+      min-width: 0;
+      gap: 2px;
+    }
+
+    body[data-page="timestamp"] .zone-name {
+      font-size: var(--text-subhead);
+      font-weight: 600;
+    }
+
+    body[data-page="timestamp"] .zone-offset {
+      color: var(--label-2);
+      font-size: var(--text-caption-1);
+    }
+
+    body[data-page="timestamp"] .zone-time {
+      flex-shrink: 0;
+      color: var(--label);
+      font-family: var(--font-mono);
+      font-size: var(--text-footnote);
+      text-align: right;
+      overflow-wrap: anywhere;
+    }
+
+    body[data-page="timestamp"] .ts-label-action {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+    }
+
+    body[data-page="timestamp"] .ts-mini-btn {
+      min-height: 32px;
+      padding: 0 var(--space-3);
+      border: 0;
+      border-radius: var(--radius-pill);
+      background: var(--fill-2);
+      color: var(--accent-text);
+      font: 500 var(--text-caption-1) / 1 var(--font);
+      cursor: pointer;
+      transition: transform var(--dur-fast) ease-out, opacity var(--dur-fast) ease-out;
+    }
+
+    body[data-page="timestamp"] .ts-mini-btn:active {
+      transform: scale(0.97);
+      opacity: 0.8;
+    }
+
+    @media (max-width: 560px) {
+      body[data-page="timestamp"] .zone-row {
+        display: grid;
+        gap: var(--space-1);
+      }
+
+      body[data-page="timestamp"] .zone-time {
+        text-align: left;
+      }
+    }
+  </style>
 </head>
 <body data-page="timestamp">
   <a class="skip-link" href="#main">跳到主要内容</a>
@@ -19,26 +104,116 @@
         <h1 class="toolbar-title">Unix 时间戳</h1>
       </header>
       <main class="screen" id="main">
-        <p class="page-intro">自动识别 10 位秒级或 13 位毫秒级时间戳。</p>
-        <section class="card panel" aria-label="时间戳工具">
-          <div>
-            <label class="field-label" for="now">当前时间戳</label>
-            <pre class="code-output" id="now" aria-label="当前时间戳"></pre>
-          </div>
-          <div>
-            <label class="field-label" for="timestamp-input">时间戳</label>
-            <input id="timestamp-input" class="field field--mono" inputmode="numeric" placeholder="例如 1766044800 或 1766044800000">
-          </div>
-          <div class="tool-actions">
-            <button class="btn btn--prominent" id="convert" type="button">转换</button>
-            <button class="btn btn--plain" id="copy" type="button">复制结果</button>
-          </div>
-          <div>
-            <label class="field-label" for="timestamp-output">本地时间</label>
-            <pre class="code-output" id="timestamp-output" aria-label="转换结果"></pre>
-          </div>
-          <p class="message" id="timestamp-message" role="status"></p>
-        </section>
+        <p class="page-intro">自动识别 10 位秒级或 13 位毫秒级时间戳，支持多时区、时间差与日期加减。</p>
+        <div class="timestamp-layout">
+          <section class="card panel" aria-label="时间戳转换">
+            <div>
+              <label class="field-label" for="now">当前时间戳</label>
+              <pre class="code-output" id="now" aria-label="当前时间戳"></pre>
+            </div>
+            <div>
+              <label class="field-label" for="timestamp-input">时间戳</label>
+              <input id="timestamp-input" class="field field--mono" inputmode="numeric" placeholder="例如 1766044800 或 1766044800000">
+            </div>
+            <div class="tool-actions">
+              <button class="btn btn--prominent" id="convert" type="button">转换</button>
+              <button class="btn btn--tinted" id="use-current" type="button">使用当前时间</button>
+              <button class="btn btn--plain" id="copy" type="button">复制结果</button>
+            </div>
+            <div>
+              <label class="field-label" for="timestamp-output">浏览器本地时间</label>
+              <pre class="code-output" id="timestamp-output" aria-label="转换结果"></pre>
+            </div>
+            <p class="message" id="timestamp-message" role="status"></p>
+          </section>
+
+          <section class="card panel" aria-label="多时区转换">
+            <div>
+              <h2 class="panel-heading">多时区转换</h2>
+              <p class="panel-desc">跟随上方输入或当前时间，实时显示常用城市的对应时间。</p>
+            </div>
+            <div class="zone-list" id="zone-list"></div>
+            <div class="tool-actions">
+              <button class="btn btn--plain" id="copy-zones" type="button">复制时区结果</button>
+            </div>
+            <p class="message" id="zone-message" role="status"></p>
+          </section>
+
+          <section class="card panel" aria-label="时间差计算">
+            <div>
+              <h2 class="panel-heading">时间差计算</h2>
+              <p class="panel-desc">输入两个时间戳，计算相隔的天、时、分、秒。</p>
+            </div>
+            <div class="field-inline">
+              <div>
+                <div class="ts-label-action">
+                  <label class="field-label" for="diff-start">开始时间戳</label>
+                  <button class="ts-mini-btn" id="diff-start-now" type="button">当前</button>
+                </div>
+                <input id="diff-start" class="field field--mono" inputmode="numeric" placeholder="开始时间戳">
+              </div>
+              <div>
+                <div class="ts-label-action">
+                  <label class="field-label" for="diff-end">结束时间戳</label>
+                  <button class="ts-mini-btn" id="diff-end-now" type="button">当前</button>
+                </div>
+                <input id="diff-end" class="field field--mono" inputmode="numeric" placeholder="结束时间戳">
+              </div>
+            </div>
+            <div class="tool-actions">
+              <button class="btn btn--plain" id="diff-swap" type="button">交换起止</button>
+              <button class="btn btn--plain" id="copy-diff" type="button">复制结果</button>
+            </div>
+            <pre class="code-output" id="diff-output" aria-label="时间差结果"></pre>
+            <p class="message" id="diff-message" role="status"></p>
+          </section>
+
+          <section class="card panel" aria-label="日期加减">
+            <div>
+              <h2 class="panel-heading">日期加减</h2>
+              <p class="panel-desc">从当前时间或上方输入的时间戳出发，加或减指定时长。</p>
+            </div>
+            <div class="field-inline">
+              <div>
+                <label class="field-label" for="calc-source">基准时间</label>
+                <select id="calc-source" class="field">
+                  <option value="current">当前时间</option>
+                  <option value="input">上方输入的时间戳</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label" for="calc-amount">数量</label>
+                <input id="calc-amount" class="field field--mono" type="number" min="0" step="1" value="1" inputmode="numeric">
+              </div>
+            </div>
+            <div class="field-inline">
+              <div>
+                <label class="field-label" for="calc-unit">单位</label>
+                <select id="calc-unit" class="field">
+                  <option value="minutes">分钟</option>
+                  <option value="hours">小时</option>
+                  <option value="days">天</option>
+                  <option value="weeks">周</option>
+                  <option value="months">月</option>
+                  <option value="years">年</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label" for="calc-operation">运算</label>
+                <select id="calc-operation" class="field">
+                  <option value="add">加</option>
+                  <option value="subtract">减</option>
+                </select>
+              </div>
+            </div>
+            <div class="tool-actions">
+              <button class="btn btn--prominent" id="calc-run" type="button">计算</button>
+              <button class="btn btn--plain" id="copy-calc" type="button">复制结果</button>
+            </div>
+            <pre class="code-output" id="calc-output" aria-label="日期加减结果"></pre>
+            <p class="message" id="calc-message" role="status"></p>
+          </section>
+        </div>
       </main>
       <footer class="site-footer">
         <span>Tools</span><span aria-hidden="true">·</span><span>纯前端 · 无追踪</span>
@@ -46,49 +221,315 @@
     </div>
   </div>
   <nav class="tabbar glass" id="site-tabbar" aria-label="底部导航"></nav>
-  <script src="/assets/js/nav.js?v=5" type="module"></script>
+  <script src="/assets/js/nav.js?v=7" type="module"></script>
   <script type="module">
     const now = document.querySelector('#now');
     const input = document.querySelector('#timestamp-input');
     const output = document.querySelector('#timestamp-output');
     const message = document.querySelector('#timestamp-message');
+    const zoneList = document.querySelector('#zone-list');
+    const zoneMessage = document.querySelector('#zone-message');
+    const diffStart = document.querySelector('#diff-start');
+    const diffEnd = document.querySelector('#diff-end');
+    const diffOutput = document.querySelector('#diff-output');
+    const diffMessage = document.querySelector('#diff-message');
+    const calcSource = document.querySelector('#calc-source');
+    const calcAmount = document.querySelector('#calc-amount');
+    const calcUnit = document.querySelector('#calc-unit');
+    const calcOperation = document.querySelector('#calc-operation');
+    const calcOutput = document.querySelector('#calc-output');
+    const calcMessage = document.querySelector('#calc-message');
+
+    const zones = [
+      { id: 'Asia/Shanghai', label: '上海' },
+      { id: 'UTC', label: 'UTC 协调世界时' },
+      { id: 'America/New_York', label: '纽约' },
+      { id: 'Europe/London', label: '伦敦' },
+      { id: 'Asia/Tokyo', label: '东京' }
+    ];
+    const unitFactors = {
+      minutes: 60 * 1000,
+      hours: 60 * 60 * 1000,
+      days: 24 * 60 * 60 * 1000,
+      weeks: 7 * 24 * 60 * 60 * 1000
+    };
+    const unitLabels = {
+      minutes: '分钟',
+      hours: '小时',
+      days: '天',
+      weeks: '周',
+      months: '月',
+      years: '年'
+    };
+
+    let activeDate = new Date();
+    let activeSource = 'current';
+    let zoneClipboardText = '';
+    const localFormatter = new Intl.DateTimeFormat('zh-CN', {
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+      hourCycle: 'h23'
+    });
+    const zoneFormatters = new Map();
+
+    function getZoneFormatter(timeZone) {
+      if (!zoneFormatters.has(timeZone)) {
+        zoneFormatters.set(timeZone, new Intl.DateTimeFormat('zh-CN', {
+          timeZone,
+          year: 'numeric', month: '2-digit', day: '2-digit',
+          hour: '2-digit', minute: '2-digit', second: '2-digit',
+          hourCycle: 'h23'
+        }));
+      }
+      return zoneFormatters.get(timeZone);
+    }
+
+    function parseTimestamp(raw) {
+      const compact = raw.trim().replace(/[,\s_]/g, '');
+      if (!compact) return null;
+      const value = Number(compact);
+      if (!Number.isFinite(value)) return null;
+      const milliseconds = compact.length === 10 ? value * 1000 : value;
+      if (Math.abs(milliseconds) > 8.64e15) return null;
+      return {
+        milliseconds,
+        date: new Date(milliseconds),
+        autoNote: compact.length === 10 || compact.length === 13
+          ? ''
+          : `共 ${compact.length} 位，按毫秒解析`
+      };
+    }
+
+    function formatDate(date) {
+      return localFormatter.format(date);
+    }
+
+    function formatTimestamps(milliseconds) {
+      const seconds = Math.round(milliseconds / 1000);
+      return `${milliseconds} ms\n${seconds} s`;
+    }
+
+    function getZoneOffset(date, timeZone) {
+      const parts = getZoneFormatter(timeZone).formatToParts(date);
+      const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+      const asUtc = Date.UTC(
+        Number(values.year),
+        Number(values.month) - 1,
+        Number(values.day),
+        Number(values.hour),
+        Number(values.minute),
+        Number(values.second)
+      );
+      return asUtc - date.getTime();
+    }
+
+    function formatOffset(offsetMs) {
+      const sign = offsetMs < 0 ? '-' : '+';
+      const absolute = Math.abs(offsetMs);
+      const hours = Math.floor(absolute / (60 * 60 * 1000));
+      const minutes = Math.floor((absolute % (60 * 60 * 1000)) / (60 * 1000));
+      return minutes === 0
+        ? `UTC${sign}${hours}`
+        : `UTC${sign}${hours}:${String(minutes).padStart(2, '0')}`;
+    }
+
+    function setMessage(element, text, isError = false) {
+      element.textContent = text;
+      element.classList.toggle('message--error', isError);
+    }
+
+    async function copyText(text, element, textMessage) {
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        const helper = document.createElement('textarea');
+        helper.value = text;
+        helper.setAttribute('readonly', '');
+        helper.style.position = 'fixed';
+        helper.style.opacity = '0';
+        document.body.append(helper);
+        helper.select();
+        document.execCommand('copy');
+        helper.remove();
+      }
+      setMessage(element, textMessage);
+    }
+
+    function renderConversion() {
+      output.textContent = `${formatDate(activeDate)}\n${formatTimestamps(activeDate.getTime())}`;
+    }
+
+    function renderZones() {
+      zoneList.replaceChildren();
+      zoneClipboardText = '';
+      const fragment = document.createDocumentFragment();
+      for (const zone of zones) {
+        const row = document.createElement('div');
+        row.className = 'zone-row';
+        const meta = document.createElement('div');
+        meta.className = 'zone-meta';
+        const name = document.createElement('span');
+        name.className = 'zone-name';
+        name.textContent = `${zone.label} · ${zone.id}`;
+        const offset = document.createElement('span');
+        offset.className = 'zone-offset';
+        const offsetMs = getZoneOffset(activeDate, zone.id);
+        offset.textContent = formatOffset(offsetMs);
+        const time = document.createElement('div');
+        time.className = 'zone-time';
+        const formatted = getZoneFormatter(zone.id).format(activeDate);
+        time.textContent = formatted;
+        meta.append(name, offset);
+        row.append(meta, time);
+        fragment.append(row);
+        zoneClipboardText += `${zone.label}（${zone.id}，${offset.textContent}）：${formatted}\n`;
+      }
+      zoneList.append(fragment);
+      setMessage(zoneMessage, activeSource === 'current'
+        ? '显示当前时间在各时区的位置'
+        : '显示输入时间戳在各时区的位置');
+    }
+
+    function convertFromInput() {
+      const parsed = parseTimestamp(input.value);
+      if (!parsed || Number.isNaN(parsed.date.getTime())) {
+        setMessage(message, '请输入数字时间戳', true);
+        return;
+      }
+      activeDate = parsed.date;
+      activeSource = 'input';
+      renderConversion();
+      renderZones();
+      setMessage(message, parsed.autoNote || '转换成功');
+    }
+
+    function useCurrentTimestamp() {
+      const seconds = Math.floor(Date.now() / 1000);
+      input.value = String(seconds);
+      activeDate = new Date(seconds * 1000);
+      activeSource = 'input';
+      renderConversion();
+      renderZones();
+      setMessage(message, '已填入并转换当前时间');
+    }
+
+    function calculateDifference() {
+      const start = parseTimestamp(diffStart.value);
+      const end = parseTimestamp(diffEnd.value);
+      if (!start || !end) {
+        diffOutput.textContent = '';
+        setMessage(diffMessage, '请输入两个数字时间戳', true);
+        return;
+      }
+      const delta = end.milliseconds - start.milliseconds;
+      const absolute = Math.abs(delta);
+      const days = Math.floor(absolute / 86400000);
+      const hours = Math.floor((absolute % 86400000) / 3600000);
+      const minutes = Math.floor((absolute % 3600000) / 60000);
+      const seconds = Math.floor((absolute % 60000) / 1000);
+      const relation = delta > 0 ? '结束时间晚于开始时间' : delta < 0 ? '结束时间早于开始时间' : '两个时间相同';
+      diffOutput.textContent = [
+        `${delta < 0 ? '-' : ''}${days} 天 ${hours} 小时 ${minutes} 分钟 ${seconds} 秒`,
+        `总计：${absolute / 86400000} 天 / ${absolute / 3600000} 小时 / ${absolute / 60000} 分钟 / ${absolute / 1000} 秒`,
+        `${formatDate(start.date)} → ${formatDate(end.date)}`
+      ].join('\n');
+      setMessage(diffMessage, relation);
+    }
+
+    function addDuration(date, unit, amount) {
+      const result = new Date(date.getTime());
+      if (unit === 'months' || unit === 'years') {
+        const originalDay = result.getDate();
+        const monthCount = unit === 'years' ? amount * 12 : amount;
+        result.setDate(1);
+        result.setMonth(result.getMonth() + monthCount);
+        const daysInTargetMonth = new Date(result.getFullYear(), result.getMonth() + 1, 0).getDate();
+        result.setDate(Math.min(originalDay, daysInTargetMonth));
+        return result;
+      }
+      return new Date(date.getTime() + unitFactors[unit] * amount);
+    }
+
+    function calculateArithmetic(showError = true) {
+      let baseDate;
+      if (calcSource.value === 'current') {
+        baseDate = new Date();
+      } else {
+        const parsed = parseTimestamp(input.value);
+        if (!parsed) {
+          calcOutput.textContent = '';
+          if (showError) setMessage(calcMessage, '上方输入的时间戳为空或无效', true);
+          return;
+        }
+        baseDate = parsed.date;
+      }
+      const amount = Number(calcAmount.value);
+      if (!Number.isFinite(amount) || amount < 0) {
+        calcOutput.textContent = '';
+        if (showError) setMessage(calcMessage, '请输入不小于 0 的数量', true);
+        return;
+      }
+      const signedAmount = calcOperation.value === 'subtract' ? -amount : amount;
+      const result = addDuration(baseDate, calcUnit.value, signedAmount);
+      const operationLabel = calcOperation.value === 'subtract' ? '减' : '加';
+      const baseLabel = calcSource.value === 'current' ? '当前时间' : '输入时间戳';
+      calcOutput.textContent = [
+        `${baseLabel} ${operationLabel} ${amount} ${unitLabels[calcUnit.value]}`,
+        formatDate(result),
+        formatTimestamps(result.getTime())
+      ].join('\n');
+      if (showError) setMessage(calcMessage, '计算完成');
+    }
 
     function tick() {
       const seconds = Math.floor(Date.now() / 1000);
-      now.textContent = `${seconds * 1000} ms\n${seconds} s`;
+      now.textContent = formatTimestamps(seconds * 1000);
+      if (activeSource === 'current') {
+        activeDate = new Date(seconds * 1000);
+        renderConversion();
+        renderZones();
+      }
+      if (calcSource.value === 'current') calculateArithmetic(false);
     }
 
-    function convert() {
-      const raw = input.value.trim();
-      const value = Number(raw);
-      if (!raw || !Number.isFinite(value)) {
-        output.textContent = '';
-        message.textContent = '请输入数字时间戳';
-        message.classList.add('message--error');
-        return;
-      }
-      const milliseconds = raw.length === 10 ? value * 1000 : value;
-      const date = new Date(milliseconds);
-      if (Number.isNaN(date.getTime())) {
-        output.textContent = '';
-        message.textContent = '时间戳无效';
-        message.classList.add('message--error');
-        return;
-      }
-      output.textContent = date.toLocaleString('zh-CN', { hour12: false });
-      message.textContent = '';
-      message.classList.remove('message--error');
-    }
-
-    document.querySelector('#convert').addEventListener('click', convert);
-    document.querySelector('#copy').addEventListener('click', async () => {
-      if (!output.textContent) return;
-      await navigator.clipboard.writeText(output.textContent);
-      message.textContent = '已复制';
-      message.classList.remove('message--error');
+    document.querySelector('#convert').addEventListener('click', convertFromInput);
+    document.querySelector('#use-current').addEventListener('click', useCurrentTimestamp);
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') convertFromInput();
     });
+    document.querySelector('#copy').addEventListener('click', () => copyText(output.textContent, message, '已复制'));
+    document.querySelector('#copy-zones').addEventListener('click', () => copyText(zoneClipboardText, zoneMessage, '已复制'));
+
+    document.querySelector('#diff-start-now').addEventListener('click', () => {
+      diffStart.value = String(Math.floor(Date.now() / 1000));
+      calculateDifference();
+    });
+    document.querySelector('#diff-end-now').addEventListener('click', () => {
+      diffEnd.value = String(Math.floor(Date.now() / 1000));
+      calculateDifference();
+    });
+    document.querySelector('#diff-swap').addEventListener('click', () => {
+      [diffStart.value, diffEnd.value] = [diffEnd.value, diffStart.value];
+      calculateDifference();
+    });
+    diffStart.addEventListener('input', calculateDifference);
+    diffEnd.addEventListener('input', calculateDifference);
+    document.querySelector('#copy-diff').addEventListener('click', () => copyText(diffOutput.textContent, diffMessage, '已复制'));
+
+    calcSource.addEventListener('change', () => calculateArithmetic());
+    calcUnit.addEventListener('change', () => calculateArithmetic());
+    calcOperation.addEventListener('change', () => calculateArithmetic());
+    calcAmount.addEventListener('input', () => calculateArithmetic());
+    input.addEventListener('input', () => {
+      if (calcSource.value === 'input') calculateArithmetic(false);
+    });
+    document.querySelector('#calc-run').addEventListener('click', () => calculateArithmetic());
+    document.querySelector('#copy-calc').addEventListener('click', () => copyText(calcOutput.textContent, calcMessage, '已复制'));
 
     tick();
+    calculateDifference();
+    calculateArithmetic(false);
     setInterval(tick, 1000);
   </script>
 </body>

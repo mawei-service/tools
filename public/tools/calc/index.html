@@ -1,0 +1,949 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="基础计算器与单位换算：长度、重量、温度、字节离线换算，汇率联网获取并带离线参考表。">
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <title>计算器与换算 · Tools</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/style.css?v=7">
+  <style>
+    body[data-page="calc"] .calc-workspace { display: grid; gap: var(--space-5); }
+    body[data-page="calc"] .calc-head { display: grid; gap: var(--space-1); }
+
+    body[data-page="calc"] .calc-display {
+      display: grid;
+      gap: var(--space-1);
+      justify-items: end;
+      padding: var(--space-4);
+      border-radius: var(--radius-md);
+      background: var(--fill-2);
+      text-align: right;
+    }
+
+    body[data-page="calc"] .calc-expression {
+      width: 100%;
+      min-height: 44px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: var(--label);
+      font-family: var(--font-mono);
+      font-size: var(--text-title-2);
+      line-height: 1.3;
+      text-align: right;
+    }
+
+    body[data-page="calc"] .calc-expression:focus { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
+    body[data-page="calc"] .calc-expression::placeholder { color: var(--placeholder); }
+
+    body[data-page="calc"] .calc-preview {
+      min-height: 1.3em;
+      color: var(--label-2);
+      font-family: var(--font-mono);
+      font-size: var(--text-subhead);
+      font-variant-numeric: tabular-nums;
+    }
+
+    body[data-page="calc"] .calc-memory-row {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--space-2);
+      align-items: center;
+    }
+
+    body[data-page="calc"] .calc-mem-key {
+      min-height: 36px;
+      border: 0;
+      border-radius: var(--radius-sm);
+      background: var(--fill-2);
+      color: var(--accent-text);
+      font: 600 var(--text-caption-1) / 1 var(--font);
+      cursor: pointer;
+      transition: transform var(--dur-fast) ease-out, opacity var(--dur-fast) ease-out;
+    }
+
+    body[data-page="calc"] .calc-mem-key:active { transform: scale(0.96); opacity: 0.85; }
+
+    body[data-page="calc"] .calc-memory-state {
+      grid-column: 1 / -1;
+      color: var(--label-2);
+      font-family: var(--font-mono);
+      font-size: var(--text-caption-1);
+      font-variant-numeric: tabular-nums;
+    }
+
+    body[data-page="calc"] .calc-memory-state--on { color: var(--accent-text); }
+
+    body[data-page="calc"] .calc-pad {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--space-2);
+    }
+
+    body[data-page="calc"] .calc-key {
+      min-height: 54px;
+      border: 0;
+      border-radius: var(--radius-md);
+      background: var(--fill-2);
+      color: var(--label);
+      font: 600 var(--text-headline) / 1 var(--font);
+      cursor: pointer;
+      transition: transform var(--dur-fast) ease-out, opacity var(--dur-fast) ease-out;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body[data-page="calc"] .calc-key:active { transform: scale(0.96); opacity: 0.85; }
+    body[data-page="calc"] .calc-key--op { background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent-text); }
+    body[data-page="calc"] .calc-key--fn { color: var(--label-2); }
+    body[data-page="calc"] .calc-key--eq { grid-column: span 3; background: var(--accent-fill); color: #ffffff; }
+
+    body[data-page="calc"] .conv-tabs { margin-bottom: 0; }
+    body[data-page="calc"] .conv-tabs .segmented-btn { min-width: 0; padding: 8px 2px; }
+
+    body[data-page="calc"] .conv-controls {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      gap: var(--space-3);
+      align-items: end;
+    }
+
+    body[data-page="calc"] .conv-control { display: grid; gap: var(--space-2); min-width: 0; }
+    body[data-page="calc"] .conv-swap { align-self: end; min-height: 44px; padding: 0 var(--space-3); }
+
+    body[data-page="calc"] .conv-list {
+      display: grid;
+      overflow: hidden;
+      border-radius: var(--radius-md);
+      background: var(--fill-2);
+    }
+
+    body[data-page="calc"] .conv-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-4);
+      padding: 10px var(--space-4);
+    }
+
+    body[data-page="calc"] .conv-row + .conv-row { border-top: 0.5px solid var(--separator); }
+    body[data-page="calc"] .conv-row--target { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+
+    body[data-page="calc"] .conv-name { min-width: 0; font-size: var(--text-subhead); overflow-wrap: anywhere; }
+    body[data-page="calc"] .conv-row--target .conv-name { font-weight: 600; }
+
+    body[data-page="calc"] .conv-value {
+      flex-shrink: 0;
+      color: var(--label-2);
+      font-family: var(--font-mono);
+      font-size: var(--text-footnote);
+      font-variant-numeric: tabular-nums;
+    }
+
+    body[data-page="calc"] .conv-row--target .conv-value { color: var(--label); font-weight: 600; }
+
+    body[data-page="calc"] .conv-note {
+      margin: 0;
+      color: var(--label-2);
+      font-size: var(--text-footnote);
+      line-height: 1.5;
+    }
+
+    @media (max-width: 599.98px) {
+      body[data-page="calc"] .conv-controls { grid-template-columns: minmax(0, 1fr); }
+      body[data-page="calc"] .conv-swap { justify-self: stretch; }
+      body[data-page="calc"] .calc-key { min-height: 48px; }
+    }
+  </style>
+</head>
+<body data-page="calc">
+  <a class="skip-link" href="#main">跳到主要内容</a>
+
+  <div class="split">
+    <aside class="sidebar glass" id="site-sidebar" aria-label="侧边导航"></aside>
+
+    <div class="content-col">
+      <header class="toolbar glass">
+        <a class="toolbar-brand" href="/" aria-label="Tools 首页"><span class="brand-mark" aria-hidden="true">T</span><span>Tools</span></a>
+        <h1 class="toolbar-title">计算器与换算</h1>
+      </header>
+
+      <main class="screen" id="main">
+        <p class="page-intro">支持括号、百分号与记忆键的表达式计算器；长度、重量、温度、字节全部离线换算，汇率联网获取并带离线参考表。</p>
+
+        <div class="calc-workspace">
+          <!-- ==================== 计算器 ==================== -->
+          <section class="card panel" aria-labelledby="calc-title">
+            <div class="calc-head">
+              <h2 class="panel-heading" id="calc-title">计算器</h2>
+              <p class="panel-desc">支持 <code>+ − × ÷ % ^ ( )</code>；键盘可直接输入，<code>Enter</code> 求值，<code>Esc</code> 清空。</p>
+            </div>
+
+            <div class="calc-display">
+              <label class="visually-hidden" for="calc-expression">表达式</label>
+              <input id="calc-expression" class="calc-expression" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="0">
+              <div class="calc-preview" id="calc-preview" aria-live="polite"></div>
+            </div>
+
+            <div class="calc-memory-row" id="calc-memory">
+              <button class="calc-mem-key" type="button" data-mem="mc">MC</button>
+              <button class="calc-mem-key" type="button" data-mem="mr">MR</button>
+              <button class="calc-mem-key" type="button" data-mem="m-plus">M+</button>
+              <button class="calc-mem-key" type="button" data-mem="m-minus">M−</button>
+              <span class="calc-memory-state" id="calc-memory-state">M 为空</span>
+            </div>
+
+            <div class="calc-pad" id="calc-pad">
+              <button class="calc-key calc-key--fn" type="button" data-key="clear">AC</button>
+              <button class="calc-key calc-key--fn" type="button" data-key="(">(</button>
+              <button class="calc-key calc-key--fn" type="button" data-key=")">)</button>
+              <button class="calc-key calc-key--fn" type="button" data-key="back" aria-label="退格">⌫</button>
+
+              <button class="calc-key" type="button" data-key="7">7</button>
+              <button class="calc-key" type="button" data-key="8">8</button>
+              <button class="calc-key" type="button" data-key="9">9</button>
+              <button class="calc-key calc-key--op" type="button" data-key="*" aria-label="除">÷</button>
+
+              <button class="calc-key" type="button" data-key="4">4</button>
+              <button class="calc-key" type="button" data-key="5">5</button>
+              <button class="calc-key" type="button" data-key="6">6</button>
+              <button class="calc-key calc-key--op" type="button" data-key="/" aria-label="乘">×</button>
+
+              <button class="calc-key" type="button" data-key="1">1</button>
+              <button class="calc-key" type="button" data-key="2">2</button>
+              <button class="calc-key" type="button" data-key="3">3</button>
+              <button class="calc-key calc-key--op" type="button" data-key="-" aria-label="减">−</button>
+
+              <button class="calc-key" type="button" data-key="0">0</button>
+              <button class="calc-key" type="button" data-key=".">.</button>
+              <button class="calc-key calc-key--op" type="button" data-key="%" aria-label="百分号">%</button>
+              <button class="calc-key calc-key--op" type="button" data-key="+" aria-label="加">+</button>
+
+              <button class="calc-key calc-key--fn" type="button" data-key="neg" aria-label="正负号">±</button>
+              <button class="calc-key calc-key--eq" type="button" data-key="eq">=</button>
+            </div>
+
+            <div class="tool-actions">
+              <button class="btn btn--tinted" id="calc-copy" type="button">复制结果</button>
+            </div>
+
+            <p class="message" id="calc-message" role="status"></p>
+          </section>
+
+          <!-- ==================== 单位换算 ==================== -->
+          <section class="card panel" aria-labelledby="conv-title">
+            <div class="calc-head">
+              <h2 class="panel-heading" id="conv-title">单位换算</h2>
+              <p class="panel-desc">长度、重量、温度、字节完全离线；汇率来自公开接口，失败时回退到本地缓存与离线参考表。</p>
+            </div>
+
+            <div class="segmented conv-tabs" role="tablist" aria-label="换算类别">
+              <button class="segmented-btn conv-tab" role="tab" type="button" aria-selected="true" aria-controls="conv-panel" id="conv-tab-length" data-category="length" tabindex="0">长度</button>
+              <button class="segmented-btn conv-tab" role="tab" type="button" aria-selected="false" aria-controls="conv-panel" id="conv-tab-weight" data-category="weight" tabindex="-1">重量</button>
+              <button class="segmented-btn conv-tab" role="tab" type="button" aria-selected="false" aria-controls="conv-panel" id="conv-tab-temperature" data-category="temperature" tabindex="-1">温度</button>
+              <button class="segmented-btn conv-tab" role="tab" type="button" aria-selected="false" aria-controls="conv-panel" id="conv-tab-bytes" data-category="bytes" tabindex="-1">字节</button>
+              <button class="segmented-btn conv-tab" role="tab" type="button" aria-selected="false" aria-controls="conv-panel" id="conv-tab-fx" data-category="fx" tabindex="-1">汇率</button>
+            </div>
+
+            <div class="panel" id="conv-panel" role="tabpanel" aria-labelledby="conv-tab-length">
+              <div class="conv-controls">
+                <div class="conv-control">
+                  <label class="field-label" for="conv-amount">数值</label>
+                  <input id="conv-amount" class="field" type="number" step="any" value="1" inputmode="decimal">
+                </div>
+                <button class="btn btn--tinted conv-swap" id="conv-swap" type="button" aria-label="交换单位">⇄</button>
+                <div class="conv-control">
+                  <label class="field-label" for="conv-unit">换算到</label>
+                  <select id="conv-unit" class="field"></select>
+                </div>
+              </div>
+
+              <div class="conv-control">
+                <label class="field-label" for="conv-from">从</label>
+                <select id="conv-from" class="field"></select>
+              </div>
+
+              <pre class="code-output" id="conv-output" aria-label="换算结果"></pre>
+
+              <div class="conv-control" id="conv-fx-block" hidden>
+                <p class="conv-note" id="fx-status" role="status"></p>
+                <div class="tool-actions">
+                  <button class="btn btn--tinted" id="fx-refresh" type="button">刷新汇率</button>
+                </div>
+              </div>
+
+              <div class="conv-control">
+                <span class="field-label" id="conv-others-label">其它单位对照</span>
+                <div class="conv-list" id="conv-list" role="list" aria-labelledby="conv-others-label"></div>
+              </div>
+
+              <div class="tool-actions">
+                <button class="btn btn--tinted" id="conv-copy" type="button">复制结果</button>
+              </div>
+
+              <p class="message" id="conv-message" role="status"></p>
+            </div>
+          </section>
+        </div>
+      </main>
+
+      <footer class="site-footer">
+        <span>Tools</span><span aria-hidden="true">·</span><span>纯前端 · 无追踪</span>
+      </footer>
+    </div>
+  </div>
+
+  <nav class="tabbar glass" id="site-tabbar" aria-label="底部导航"></nav>
+
+  <script src="/assets/js/nav.js?v=7" type="module"></script>
+  <script type="module">
+    /* ==================== 数字格式化 ==================== */
+    function groupNumber(rounded) {
+      const text = String(rounded);
+      const dot = text.indexOf('.');
+      const int = dot < 0 ? text : text.slice(0, dot);
+      const dec = dot < 0 ? '' : text.slice(dot);
+      const sign = int.startsWith('-') ? '-' : '';
+      const digits = sign ? int.slice(1) : int;
+      return sign + digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + dec;
+    }
+
+    function formatNumber(value, precision = 12) {
+      if (Number.isNaN(value)) return 'NaN';
+      if (!Number.isFinite(value)) return value > 0 ? '∞' : '-∞';
+      if (value === 0) return '0';
+      const abs = Math.abs(value);
+      if (abs >= 1e15 || abs < 1e-9) return value.toExponential(6).replace(/\.?0+e/, 'e');
+      return groupNumber(Number(value.toPrecision(precision)));
+    }
+
+    /* ==================== 表达式解析 ==================== */
+    const NUMBER_RE = /^(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/;
+    /* 运算符字形归一化；千分位逗号直接丢弃（求值结果会写回输入框） */
+    const GLYPH_MAP = { '×': '*', '÷': '/', '−': '-', '–': '-', '，': '', ',': '' };
+
+    function tokenize(input) {
+      const src = input.replace(/[×÷−–，,]/g, (ch) => GLYPH_MAP[ch] ?? ch);
+      const tokens = [];
+      let index = 0;
+      while (index < src.length) {
+        const ch = src[index];
+        if (/\s/.test(ch)) { index += 1; continue; }
+        const match = NUMBER_RE.exec(src.slice(index));
+        if (match) {
+          tokens.push({ type: 'num', value: Number(match[0]) });
+          index += match[0].length;
+          continue;
+        }
+        if ('+-*/%^()'.includes(ch)) {
+          tokens.push({ type: ch });
+          index += 1;
+          continue;
+        }
+        throw new Error(`无法识别的字符：${ch}`);
+      }
+      return tokens;
+    }
+
+    function evaluate(input) {
+      const tokens = tokenize(input);
+      let pos = 0;
+
+      function primary() {
+        const token = tokens[pos];
+        if (!token) throw new Error('表达式不完整');
+        if (token.type === 'num') { pos += 1; return token.value; }
+        if (token.type === '(') {
+          pos += 1;
+          const value = expression();
+          if (!tokens[pos] || tokens[pos].type !== ')') throw new Error('缺少右括号');
+          pos += 1;
+          return value;
+        }
+        throw new Error('意外的符号');
+      }
+
+      function postfix() {
+        let value = primary();
+        while (tokens[pos] && tokens[pos].type === '%') { pos += 1; value /= 100; }
+        return value;
+      }
+
+      function unary() {
+        if (tokens[pos] && tokens[pos].type === '+') { pos += 1; return unary(); }
+        if (tokens[pos] && tokens[pos].type === '-') { pos += 1; return -unary(); }
+        return postfix();
+      }
+
+      function power() {
+        const base = unary();
+        if (tokens[pos] && tokens[pos].type === '^') { pos += 1; return base ** power(); }
+        return base;
+      }
+
+      function term() {
+        let value = power();
+        while (tokens[pos] && (tokens[pos].type === '*' || tokens[pos].type === '/')) {
+          const op = tokens[pos].type;
+          pos += 1;
+          const right = power();
+          value = op === '*' ? value * right : value / right;
+        }
+        return value;
+      }
+
+      function expression() {
+        let value = term();
+        while (tokens[pos] && (tokens[pos].type === '+' || tokens[pos].type === '-')) {
+          const op = tokens[pos].type;
+          pos += 1;
+          const right = term();
+          value = op === '+' ? value + right : value - right;
+        }
+        return value;
+      }
+
+      const value = expression();
+      if (pos !== tokens.length) throw new Error('表达式有多余部分');
+      return value;
+    }
+
+    function safeEvaluate(input) {
+      const trimmed = input.trim();
+      if (!trimmed) return null;
+      try {
+        return evaluate(trimmed);
+      } catch {
+        return null;
+      }
+    }
+
+    /* ==================== 计算器 ==================== */
+    const expressionEl = document.querySelector('#calc-expression');
+    const previewEl = document.querySelector('#calc-preview');
+    const calcMessage = document.querySelector('#calc-message');
+    const memoryStateEl = document.querySelector('#calc-memory-state');
+    const padEl = document.querySelector('#calc-pad');
+    const memoryEl = document.querySelector('#calc-memory');
+
+    let justEvaluated = false;
+    let memory = 0;
+
+    function setMessage(text, isError) {
+      calcMessage.textContent = text || '';
+      calcMessage.classList.toggle('message--error', Boolean(isError));
+    }
+
+    function updateMemoryState() {
+      memoryStateEl.textContent = memory === 0 ? 'M 为空' : `M = ${formatNumber(memory)}`;
+      memoryStateEl.classList.toggle('calc-memory-state--on', memory !== 0);
+    }
+
+    function updatePreview() {
+      const result = safeEvaluate(expressionEl.value);
+      previewEl.textContent = result === null ? '' : `= ${formatNumber(result)}`;
+    }
+
+    function focusCaret(position) {
+      expressionEl.focus();
+      const clamped = Math.max(0, Math.min(position, expressionEl.value.length));
+      expressionEl.setSelectionRange(clamped, clamped);
+    }
+
+    function insertText(text, startsFresh) {
+      if (startsFresh && justEvaluated) {
+        expressionEl.value = '';
+        justEvaluated = false;
+      }
+      const start = expressionEl.selectionStart ?? expressionEl.value.length;
+      const end = expressionEl.selectionEnd ?? start;
+      expressionEl.value = expressionEl.value.slice(0, start) + text + expressionEl.value.slice(end);
+      focusCaret(start + text.length);
+      updatePreview();
+    }
+
+    function backspace() {
+      const start = expressionEl.selectionStart ?? expressionEl.value.length;
+      const end = expressionEl.selectionEnd ?? start;
+      if (start !== end) {
+        expressionEl.value = expressionEl.value.slice(0, start) + expressionEl.value.slice(end);
+        focusCaret(start);
+      } else if (start > 0) {
+        expressionEl.value = expressionEl.value.slice(0, start - 1) + expressionEl.value.slice(start);
+        focusCaret(start - 1);
+      }
+      justEvaluated = false;
+      updatePreview();
+    }
+
+    function negateLast() {
+      const value = expressionEl.value;
+      let start = value.length;
+      while (start > 0 && /[0-9.]/.test(value[start - 1])) start -= 1;
+      if (start === value.length) return;
+      const prefix = value.slice(0, start);
+      const number = value.slice(start);
+      const next = prefix.endsWith('−') || prefix.endsWith('-') ? prefix.slice(0, -1) + number : prefix + '−' + number;
+      expressionEl.value = next;
+      justEvaluated = false;
+      focusCaret(next.length - number.length);
+      updatePreview();
+    }
+
+    function clearAll() {
+      expressionEl.value = '';
+      justEvaluated = false;
+      focusCaret(0);
+      updatePreview();
+      setMessage('', false);
+    }
+
+    function runEquals() {
+      const result = safeEvaluate(expressionEl.value);
+      if (result === null) {
+        setMessage('表达式不完整或有误', true);
+        return;
+      }
+      if (!Number.isFinite(result)) {
+        setMessage(Number.isNaN(result) ? '无法计算' : '结果超出可显示范围', true);
+        return;
+      }
+      expressionEl.value = formatNumber(result);
+      justEvaluated = true;
+      focusCaret(expressionEl.value.length);
+      updatePreview();
+      setMessage('已计算', false);
+    }
+
+    const KEY_GLYPHS = { '*': '×', '/': '÷', '-': '−' };
+
+    function press(key) {
+      if (key === 'clear') { clearAll(); return; }
+      if (key === 'back') { backspace(); return; }
+      if (key === 'neg') { negateLast(); return; }
+      if (key === 'eq') { runEquals(); return; }
+      if (/^[0-9.]$/.test(key)) { insertText(key, true); return; }
+      insertText(KEY_GLYPHS[key] ?? key, false);
+    }
+
+    padEl.addEventListener('click', (event) => {
+      const button = event.target.closest('button[data-key]');
+      if (button) press(button.dataset.key);
+    });
+
+    expressionEl.addEventListener('input', () => {
+      justEvaluated = false;
+      updatePreview();
+    });
+
+    expressionEl.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') { event.preventDefault(); runEquals(); }
+      if (event.key === 'Escape') { event.preventDefault(); clearAll(); }
+    });
+
+    memoryEl.addEventListener('click', (event) => {
+      const button = event.target.closest('button[data-mem]');
+      if (!button) return;
+      const current = safeEvaluate(expressionEl.value);
+      const amount = current === null ? 0 : current;
+      switch (button.dataset.mem) {
+        case 'mc': memory = 0; break;
+        case 'mr': insertText(formatNumber(memory), true); return;
+        case 'm-plus': memory += amount; break;
+        case 'm-minus': memory -= amount; break;
+        default: return;
+      }
+      updateMemoryState();
+    });
+
+    document.querySelector('#calc-copy').addEventListener('click', async () => {
+      const result = safeEvaluate(expressionEl.value);
+      if (result === null) {
+        setMessage('还没有可复制的结果', true);
+        return;
+      }
+      const text = Number.isFinite(result) ? String(result) : formatNumber(result);
+      await copyToClipboard(text);
+      setMessage(`已复制 ${text}`, false);
+    });
+
+    updateMemoryState();
+    updatePreview();
+
+    /* ==================== 单位换算 ==================== */
+    const LENGTH_UNITS = [
+      { id: 'km', label: '千米 (km)', factor: 1000 },
+      { id: 'm', label: '米 (m)', factor: 1 },
+      { id: 'cm', label: '厘米 (cm)', factor: 0.01 },
+      { id: 'mm', label: '毫米 (mm)', factor: 0.001 },
+      { id: 'um', label: '微米 (µm)', factor: 1e-6 },
+      { id: 'nm', label: '纳米 (nm)', factor: 1e-9 },
+      { id: 'mi', label: '英里 (mi)', factor: 1609.344 },
+      { id: 'yd', label: '码 (yd)', factor: 0.9144 },
+      { id: 'ft', label: '英尺 (ft)', factor: 0.3048 },
+      { id: 'in', label: '英寸 (in)', factor: 0.0254 },
+      { id: 'nmi', label: '海里 (nmi)', factor: 1852 },
+    ];
+
+    const WEIGHT_UNITS = [
+      { id: 't', label: '吨 (t)', factor: 1000 },
+      { id: 'kg', label: '千克 / 公斤 (kg)', factor: 1 },
+      { id: 'g', label: '克 (g)', factor: 0.001 },
+      { id: 'mg', label: '毫克 (mg)', factor: 1e-6 },
+      { id: 'ug', label: '微克 (µg)', factor: 1e-9 },
+      { id: 'jin', label: '斤', factor: 0.5 },
+      { id: 'liang', label: '两', factor: 0.05 },
+      { id: 'qian', label: '钱', factor: 0.005 },
+      { id: 'st', label: '英石 (st)', factor: 6.35029318 },
+      { id: 'lb', label: '磅 (lb)', factor: 0.45359237 },
+      { id: 'oz', label: '盎司 (oz)', factor: 0.028349523125 },
+    ];
+
+    const BYTES_UNITS = [
+      { id: 'B', label: '字节 (B)', factor: 1 },
+      { id: 'kB', label: '千字节 (kB, 10³)', factor: 1e3 },
+      { id: 'MB', label: '兆字节 (MB, 10⁶)', factor: 1e6 },
+      { id: 'GB', label: '吉字节 (GB, 10⁹)', factor: 1e9 },
+      { id: 'TB', label: '太字节 (TB, 10¹²)', factor: 1e12 },
+      { id: 'KiB', label: '二进制千字节 (KiB, 2¹⁰)', factor: 1024 },
+      { id: 'MiB', label: '二进制兆字节 (MiB, 2²⁰)', factor: 1048576 },
+      { id: 'GiB', label: '二进制吉字节 (GiB, 2³⁰)', factor: 1073741824 },
+      { id: 'TiB', label: '二进制太字节 (TiB, 2⁴⁰)', factor: 1099511627776 },
+    ];
+
+    const TEMP_UNITS = [
+      { id: 'C', label: '摄氏度 (°C)', toC: (v) => v, fromC: (v) => v },
+      { id: 'F', label: '华氏度 (°F)', toC: (v) => (v - 32) * 5 / 9, fromC: (v) => v * 9 / 5 + 32 },
+      { id: 'K', label: '开尔文 (K)', toC: (v) => v - 273.15, fromC: (v) => v + 273.15 },
+    ];
+
+    const CURRENCIES = [
+      { id: 'CNY', label: '人民币 (CNY)' },
+      { id: 'USD', label: '美元 (USD)' },
+      { id: 'EUR', label: '欧元 (EUR)' },
+      { id: 'JPY', label: '日元 (JPY)' },
+      { id: 'GBP', label: '英镑 (GBP)' },
+      { id: 'HKD', label: '港币 (HKD)' },
+      { id: 'TWD', label: '新台币 (TWD)' },
+      { id: 'KRW', label: '韩元 (KRW)' },
+      { id: 'SGD', label: '新加坡元 (SGD)' },
+      { id: 'AUD', label: '澳元 (AUD)' },
+      { id: 'CAD', label: '加元 (CAD)' },
+      { id: 'CHF', label: '瑞士法郎 (CHF)' },
+      { id: 'THB', label: '泰铢 (THB)' },
+      { id: 'MYR', label: '林吉特 (MYR)' },
+      { id: 'INR', label: '印度卢比 (INR)' },
+    ];
+
+    /* 离线参考表（base = USD，近似值） */
+    const OFFLINE_RATES = {
+      USD: 1, CNY: 7.25, EUR: 0.92, JPY: 150, GBP: 0.78, HKD: 7.8,
+      TWD: 32, KRW: 1350, SGD: 1.35, AUD: 1.5, CAD: 1.37, CHF: 0.88,
+      THB: 35, MYR: 4.7, INR: 84,
+    };
+
+    const FX_SOURCES = [
+      {
+        name: 'open.er-api.com',
+        url: 'https://open.er-api.com/v6/latest/USD',
+        pick: (data) => (data && data.rates ? { rates: data.rates, time: data.time_last_update_utc } : null),
+      },
+      {
+        name: 'frankfurter.dev',
+        url: 'https://api.frankfurter.dev/v1/latest?base=USD',
+        pick: (data) => (data && data.rates ? { rates: data.rates, time: data.date } : null),
+      },
+    ];
+
+    const FX_CACHE_KEY = 'tools:fx-cache';
+
+    const FIXED_UNITS = { length: LENGTH_UNITS, weight: WEIGHT_UNITS, temperature: TEMP_UNITS, bytes: BYTES_UNITS };
+    const DEFAULT_UNITS = {
+      length: ['m', 'km'],
+      weight: ['kg', 'g'],
+      temperature: ['C', 'F'],
+      bytes: ['MB', 'KB'],
+      fx: ['CNY', 'USD'],
+    };
+
+    const amountEl = document.querySelector('#conv-amount');
+    const fromEl = document.querySelector('#conv-from');
+    const toEl = document.querySelector('#conv-unit');
+    const outputEl = document.querySelector('#conv-output');
+    const listEl = document.querySelector('#conv-list');
+    const convMessage = document.querySelector('#conv-message');
+    const fxStatusEl = document.querySelector('#fx-status');
+    const fxBlockEl = document.querySelector('#conv-fx-block');
+    const panelEl = document.querySelector('#conv-panel');
+    const tabs = [...document.querySelectorAll('.conv-tab')];
+
+    const state = {
+      category: 'length',
+      from: 'm',
+      to: 'km',
+      rates: OFFLINE_RATES,
+      sourceName: '离线参考表',
+      sourceTime: '',
+      offline: true,
+      loading: false,
+    };
+
+    async function copyToClipboard(text) {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        return;
+      }
+      const helper = document.createElement('textarea');
+      helper.value = text;
+      helper.setAttribute('readonly', '');
+      helper.style.position = 'fixed';
+      helper.style.opacity = '0';
+      document.body.append(helper);
+      helper.select();
+      document.execCommand('copy');
+      helper.remove();
+    }
+
+    function unitsOf(category) {
+      return category === 'fx' ? CURRENCIES : FIXED_UNITS[category];
+    }
+
+    function labelOf(category, id) {
+      const unit = unitsOf(category).find((item) => item.id === id);
+      return unit ? unit.label : id;
+    }
+
+    function toBase(category, id, value) {
+      if (category === 'fx') return value / state.rates[id];
+      if (category === 'temperature') {
+        const unit = TEMP_UNITS.find((item) => item.id === id);
+        return unit.toC(value);
+      }
+      const unit = FIXED_UNITS[category].find((item) => item.id === id);
+      return value * unit.factor;
+    }
+
+    function fromBase(category, id, base) {
+      if (category === 'fx') return base * state.rates[id];
+      if (category === 'temperature') {
+        const unit = TEMP_UNITS.find((item) => item.id === id);
+        return unit.fromC(base);
+      }
+      const unit = FIXED_UNITS[category].find((item) => item.id === id);
+      return base / unit.factor;
+    }
+
+    function populateUnitSelects() {
+      const options = unitsOf(state.category)
+        .map((unit) => `<option value="${unit.id}">${unit.label}</option>`)
+        .join('');
+      fromEl.innerHTML = options;
+      toEl.innerHTML = options;
+      fromEl.value = state.from;
+      toEl.value = state.to;
+    }
+
+    function formatRateTime(raw) {
+      if (!raw) return '';
+      const date = new Date(raw);
+      if (Number.isNaN(date.getTime())) return String(raw);
+      return new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+    }
+
+    /* 摄氏刻度斜率：toC(1) - toC(0)，用于温度的「单位差」换算（仿射映射，非线性比例） */
+    function temperatureSlope(id) {
+      const unit = TEMP_UNITS.find((item) => item.id === id);
+      return unit.toC(1) - unit.toC(0);
+    }
+
+    function renderFxStatus() {
+      if (state.offline) {
+        fxStatusEl.textContent = '汇率来源：内置离线参考表（近似值，未联网）';
+        return;
+      }
+      const time = formatRateTime(state.sourceTime);
+      const suffix = state.loading ? '（正在联网刷新…）' : '';
+      fxStatusEl.textContent = `汇率来源：${state.sourceName}${time ? ` · 更新于 ${time}` : ''}${suffix}`;
+    }
+
+    function renderConversion() {
+      const category = state.category;
+      const rawAmount = amountEl.value.trim();
+      const amount = rawAmount === '' ? 0 : Number(rawAmount);
+      const valid = rawAmount !== '' && Number.isFinite(amount);
+      const base = toBase(category, state.from, valid ? amount : 0);
+      const result = fromBase(category, state.to, base);
+      const unitRate = fromBase(category, state.to, toBase(category, state.from, 1));
+
+      const fromLabel = labelOf(category, state.from);
+      const toLabel = labelOf(category, state.to);
+      const lines = [
+        valid
+          ? `${formatNumber(amount, 10)} ${fromLabel} = ${formatNumber(result)} ${toLabel}`
+          : '请输入有效数值',
+      ];
+      if (category === 'temperature') {
+        /* 温度是仿射映射：只能给出「单位差」的换算比例 */
+        const slope = temperatureSlope(state.from) / temperatureSlope(state.to);
+        lines.push(`每相差 1 ${fromLabel} = 相差 ${formatNumber(1 / slope)} ${toLabel}`);
+        lines.push(`每相差 1 ${toLabel} = 相差 ${formatNumber(slope)} ${fromLabel}`);
+      } else {
+        lines.push(`1 ${fromLabel} = ${formatNumber(unitRate)} ${toLabel}`);
+        lines.push(`1 ${toLabel} = ${formatNumber(1 / unitRate)} ${fromLabel}`);
+      }
+      if (category === 'fx') {
+        lines.push('', state.offline ? '离线参考表，仅供估算' : `${state.sourceName}${state.sourceTime ? ` · ${formatRateTime(state.sourceTime)}` : ''}`);
+      }
+      outputEl.textContent = lines.join('\n');
+
+      const fragment = document.createDocumentFragment();
+      for (const unit of unitsOf(category)) {
+        const row = document.createElement('div');
+        row.className = 'conv-row' + (unit.id === state.to ? ' conv-row--target' : '');
+        row.setAttribute('role', 'listitem');
+        const name = document.createElement('span');
+        name.className = 'conv-name';
+        name.textContent = unit.label;
+        const value = document.createElement('span');
+        value.className = 'conv-value';
+        value.textContent = formatNumber(fromBase(category, unit.id, base));
+        row.append(name, value);
+        fragment.append(row);
+      }
+      listEl.replaceChildren(fragment);
+    }
+
+    function setConvMessage(text, isError) {
+      convMessage.textContent = text || '';
+      convMessage.classList.toggle('message--error', Boolean(isError));
+    }
+
+    function selectCategory(category) {
+      state.category = category;
+      for (const tab of tabs) {
+        const selected = tab.dataset.category === category;
+        tab.setAttribute('aria-selected', String(selected));
+        tab.tabIndex = selected ? 0 : -1;
+        if (selected) panelEl.setAttribute('aria-labelledby', tab.id);
+      }
+      const [from, to] = DEFAULT_UNITS[category];
+      state.from = from;
+      state.to = to;
+      populateUnitSelects();
+      fxBlockEl.hidden = category !== 'fx';
+      renderConversion();
+      renderFxStatus();
+      setConvMessage('', false);
+    }
+
+    for (const tab of tabs) {
+      const index = tabs.indexOf(tab);
+      tab.addEventListener('click', () => selectCategory(tab.dataset.category));
+      tab.addEventListener('keydown', (event) => {
+        let delta = 0;
+        if (event.key === 'ArrowRight' || event.key === 'ArrowDown') delta = 1;
+        else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') delta = -1;
+        else if (event.key === 'Home') delta = -index;
+        else if (event.key === 'End') delta = tabs.length - 1 - index;
+        if (!delta) return;
+        event.preventDefault();
+        const next = tabs[(index + delta + tabs.length) % tabs.length];
+        next.focus();
+        selectCategory(next.dataset.category);
+      });
+    }
+
+    fromEl.addEventListener('change', () => { state.from = fromEl.value; renderConversion(); });
+    toEl.addEventListener('change', () => { state.to = toEl.value; renderConversion(); });
+    amountEl.addEventListener('input', renderConversion);
+
+    document.querySelector('#conv-swap').addEventListener('click', () => {
+      [state.from, state.to] = [state.to, state.from];
+      fromEl.value = state.from;
+      toEl.value = state.to;
+      renderConversion();
+    });
+
+    document.querySelector('#conv-copy').addEventListener('click', async () => {
+      await copyToClipboard(outputEl.textContent);
+      setConvMessage('已复制换算结果', false);
+    });
+
+    /* ---------- 汇率 ---------- */
+    function readFxCache() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(FX_CACHE_KEY) || 'null');
+        if (raw && raw.rates && typeof raw.rates === 'object') return raw;
+      } catch { /* 忽略 */ }
+      return null;
+    }
+
+    function writeFxCache(payload) {
+      try {
+        localStorage.setItem(FX_CACHE_KEY, JSON.stringify(payload));
+      } catch { /* 忽略 */ }
+    }
+
+    async function fetchJson(url) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 6000);
+      try {
+        const response = await fetch(url, { signal: controller.signal, headers: { accept: 'application/json' } });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return await response.json();
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    async function loadRates(force) {
+      if (!force) {
+        const cached = readFxCache();
+        if (cached) {
+          state.rates = cached.rates;
+          state.sourceName = cached.source;
+          state.sourceTime = cached.time;
+          state.offline = false;
+          renderFxStatus();
+          if (state.category === 'fx') renderConversion();
+        }
+      }
+
+      state.loading = true;
+      renderFxStatus();
+      for (const source of FX_SOURCES) {
+        try {
+          const picked = source.pick(await fetchJson(source.url));
+          if (!picked || !Object.keys(picked.rates).length) continue;
+          state.rates = picked.rates;
+          state.sourceName = source.name;
+          state.sourceTime = picked.time || '';
+          state.offline = false;
+          writeFxCache({ source: source.name, time: state.sourceTime, rates: state.rates });
+          break;
+        } catch {
+          /* 尝试下一个来源 */
+        }
+      }
+      state.loading = false;
+      if (state.offline && !readFxCache()) {
+        state.rates = OFFLINE_RATES;
+        state.sourceName = '离线参考表';
+        state.sourceTime = '';
+      }
+      renderFxStatus();
+      if (state.category === 'fx') renderConversion();
+      if (force) setConvMessage(state.offline ? '已回退到离线参考表' : '汇率已刷新', state.offline);
+    }
+
+    document.querySelector('#fx-refresh').addEventListener('click', () => loadRates(true));
+
+    populateUnitSelects();
+    renderConversion();
+    renderFxStatus();
+    loadRates(false);
+  </script>
+</body>
+</html>

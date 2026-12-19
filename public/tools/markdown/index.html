@@ -1,0 +1,669 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Markdown 实时预览，支持标题、粗斜体、链接、代码块、列表、引用与表格，可导出独立 HTML 文件。">
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <title>Markdown 预览 · Tools</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/style.css?v=7">
+  <style>
+    /* 本页专用：编辑器 + 实时预览 */
+    .md-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-3);
+    }
+
+    .md-stats {
+      color: var(--label-2);
+      font-size: var(--text-footnote);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .md-grid {
+      display: grid;
+      gap: var(--space-4);
+    }
+
+    @media (min-width: 900px) {
+      .md-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+    }
+
+    .md-pane { display: grid; gap: var(--space-3); min-width: 0; }
+
+    .md-editor {
+      width: 100%;
+      min-height: 420px;
+      resize: vertical;
+      font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+      font-size: var(--text-footnote);
+      line-height: 1.6;
+      tab-size: 2;
+    }
+
+    .md-preview {
+      min-height: 420px;
+      overflow-x: auto;
+      padding: var(--space-4);
+      border-radius: var(--radius-md);
+      background: var(--fill-2, rgba(120, 120, 128, 0.08));
+      line-height: 1.7;
+      word-wrap: break-word;
+    }
+
+    .md-preview > :first-child { margin-top: 0; }
+    .md-preview > :last-child { margin-bottom: 0; }
+    .md-preview h1, .md-preview h2, .md-preview h3,
+    .md-preview h4, .md-preview h5, .md-preview h6 {
+      margin: 1.2em 0 0.5em;
+      line-height: 1.35;
+      font-weight: 700;
+    }
+    .md-preview h1 { font-size: 1.6em; }
+    .md-preview h2 { font-size: 1.4em; }
+    .md-preview h3 { font-size: 1.2em; }
+    .md-preview h4, .md-preview h5, .md-preview h6 { font-size: 1.05em; }
+    .md-preview p { margin: 0.6em 0; }
+    .md-preview a { color: var(--accent-text, var(--accent)); text-decoration: none; }
+    .md-preview a:hover { text-decoration: underline; }
+    .md-preview ul, .md-preview ol { margin: 0.6em 0; padding-left: 1.6em; }
+    .md-preview li { margin: 0.25em 0; }
+    .md-preview blockquote {
+      margin: 0.8em 0;
+      padding: 0.2em 0.9em;
+      border-left: 3px solid var(--label-3, rgba(120, 120, 128, 0.4));
+      color: var(--label-2);
+    }
+    .md-preview code {
+      padding: 0.15em 0.4em;
+      border-radius: 5px;
+      background: var(--fill-1, rgba(120, 120, 128, 0.14));
+      font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+      font-size: 0.92em;
+    }
+    .md-preview pre {
+      margin: 0.8em 0;
+      padding: var(--space-3) var(--space-4);
+      border-radius: var(--radius-md);
+      background: var(--fill-1, rgba(120, 120, 128, 0.14));
+      overflow-x: auto;
+      line-height: 1.55;
+    }
+    .md-preview pre code { padding: 0; background: none; font-size: 0.9em; }
+    .md-preview table {
+      margin: 0.8em 0;
+      border-collapse: collapse;
+      max-width: 100%;
+      font-size: 0.95em;
+    }
+    .md-preview th, .md-preview td {
+      padding: 0.4em 0.75em;
+      border: 1px solid var(--separator, rgba(120, 120, 128, 0.3));
+      text-align: left;
+    }
+    .md-preview th { background: var(--fill-1, rgba(120, 120, 128, 0.1)); font-weight: 600; }
+    .md-preview hr { margin: 1.2em 0; border: none; border-top: 1px solid var(--separator, rgba(120, 120, 128, 0.3)); }
+    .md-preview img { max-width: 100%; border-radius: var(--radius-sm); }
+    .md-preview del { opacity: 0.65; }
+  </style>
+</head>
+<body data-page="markdown">
+  <a class="skip-link" href="#main">跳到主要内容</a>
+  <div class="split">
+    <aside class="sidebar glass" id="site-sidebar" aria-label="侧边导航"></aside>
+    <div class="content-col">
+      <header class="toolbar glass">
+        <a class="toolbar-brand" href="/" aria-label="Tools 首页"><span class="brand-mark" aria-hidden="true">T</span><span>Tools</span></a>
+        <h1 class="toolbar-title">Markdown 预览</h1>
+      </header>
+
+      <main class="screen" id="main">
+        <p class="page-intro">输入 Markdown，右侧实时预览。支持标题、粗斜体、链接、代码块、列表、引用与表格，可导出为独立 HTML 文件。</p>
+
+        <div class="md-toolbar">
+          <button class="btn btn--prominent" id="md-export" type="button">导出 HTML</button>
+          <button class="btn btn--tinted" id="md-copy" type="button">复制 HTML</button>
+          <button class="btn btn--plain" id="md-clear" type="button">清空</button>
+          <span class="md-stats" id="md-stats" role="status">0 字符 · 0 行</span>
+        </div>
+
+        <div class="md-grid">
+          <section class="card panel md-pane" aria-label="Markdown 编辑器">
+            <label class="field-label" for="md-input">Markdown 源文</label>
+            <textarea id="md-input" class="field md-editor" spellcheck="false" placeholder="在此输入 Markdown…"></textarea>
+          </section>
+
+          <section class="card panel md-pane" aria-label="预览">
+            <span class="field-label" id="md-preview-label">实时预览</span>
+            <div class="md-preview" id="md-preview" role="region" aria-labelledby="md-preview-label"></div>
+          </section>
+        </div>
+      </main>
+
+      <footer class="site-footer">
+        <span>Tools</span><span aria-hidden="true">·</span><span>纯前端 · 无追踪</span>
+      </footer>
+    </div>
+  </div>
+  <nav class="tabbar glass" id="site-tabbar" aria-label="底部导航"></nav>
+
+  <script src="/assets/js/nav.js?v=7" type="module"></script>
+  <script type="module">
+    const input = document.querySelector('#md-input');
+    const preview = document.querySelector('#md-preview');
+    const stats = document.querySelector('#md-stats');
+    const exportBtn = document.querySelector('#md-export');
+    const copyBtn = document.querySelector('#md-copy');
+    const clearBtn = document.querySelector('#md-clear');
+
+    /* ---------- 工具函数 ---------- */
+
+    function escapeHtml(text) {
+      return text
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function expandTabs(indent) {
+      return indent.replace(/\t/g, '    ');
+    }
+
+    function safeUrl(url) {
+      const u = url.trim();
+      if (!u) return null;
+      if (/^(javascript|vbscript):/i.test(u)) return null;
+      if (/^data:/i.test(u) && !/^data:image\//i.test(u)) return null;
+      return u;
+    }
+
+    /* ---------- 行内渲染 ---------- */
+
+    function renderInline(raw) {
+      const codeSpans = [];
+      let text = raw.replace(/(`+)([\s\S]*?)\1/g, (match, ticks, code) => {
+        let inner = code;
+        if (inner.length >= 2 && inner.startsWith(' ') && inner.endsWith(' ') && inner.trim()) {
+          inner = inner.slice(1, -1);
+        }
+        codeSpans.push(inner);
+        return '\u0000' + (codeSpans.length - 1) + '\u0000';
+      });
+
+      text = escapeHtml(text);
+
+      // 自动链接 <https://...>
+      text = text.replace(/&lt;(https?:\/\/[^\s&]+)&gt;/g, '<a href="$1">$1</a>');
+
+      // 图片 ![alt](url)
+      text = text.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (match, alt, url) => {
+        const safe = safeUrl(url);
+        return safe ? '<img src="' + safe + '" alt="' + alt + '" loading="lazy">' : '<img alt="' + alt + '">';
+      });
+
+      // 链接 [text](url)
+      text = text.replace(/\[([^\]]*)\]\(([^)\s]+)\)/g, (match, label, url) => {
+        const safe = safeUrl(url);
+        return safe ? '<a href="' + safe + '">' + label + '</a>' : label;
+      });
+
+      // 粗斜体 / 粗体 / 斜体 / 删除线
+      text = text.replace(/\*\*\*([^*\n]+)\*\*\*/g, '<strong><em>$1</em></strong>');
+      text = text.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+      text = text.replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
+      text = text.replace(/(^|[^\w_])__([^_\n]+)__(?![\w_])/g, '$1<strong>$2</strong>');
+      text = text.replace(/(^|[^\w_])_([^_\n]+)_(?![\w_])/g, '$1<em>$2</em>');
+      text = text.replace(/~~([^~\n]+)~~/g, '<del>$1</del>');
+
+      // 还原行内代码
+      text = text.replace(/\u0000(\d+)\u0000/g, (match, index) => {
+        return '<code>' + escapeHtml(codeSpans[Number(index)]) + '</code>';
+      });
+
+      return text;
+    }
+
+    /* ---------- 块级解析 ---------- */
+
+    const LIST_ITEM_RE = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
+    const HR_RE = /^\s*([-*_])\s*(\1\s*){2,}$/;
+    const FENCE_RE = /^\s{0,3}(`{3,}|~{3,})\s*([^\s`]*)\s*$/;
+    const HEADING_RE = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
+    const SEPARATOR_RE = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
+
+    function isBlockStart(line) {
+      return HEADING_RE.test(line)
+        || FENCE_RE.test(line)
+        || /^\s{0,3}>/.test(line)
+        || HR_RE.test(line)
+        || LIST_ITEM_RE.test(line);
+    }
+
+    function splitTableRow(line) {
+      let s = line.trim();
+      if (s.startsWith('|')) s = s.slice(1);
+      if (s.endsWith('|') && !s.endsWith('\\|')) s = s.slice(0, -1);
+      return s.split(/(?<!\\)\|/).map((cell) => cell.replace(/\\\|/g, '|').trim());
+    }
+
+    function renderTable(lines, startIndex) {
+      const headerCells = splitTableRow(lines[startIndex]);
+      const alignments = splitTableRow(lines[startIndex + 1]).map((cell) => {
+        const left = cell.startsWith(':');
+        const right = cell.endsWith(':');
+        if (left && right) return 'center';
+        if (right) return 'right';
+        if (left) return 'left';
+        return '';
+      });
+
+      let i = startIndex + 2;
+      const rows = [];
+      while (i < lines.length && lines[i].trim() && lines[i].includes('|')) {
+        rows.push(splitTableRow(lines[i]));
+        i++;
+      }
+
+      const alignAttr = (index) => {
+        const align = alignments[index];
+        return align ? ' style="text-align:' + align + '"' : '';
+      };
+
+      let html = '<table><thead><tr>';
+      headerCells.forEach((cell, index) => {
+        html += '<th' + alignAttr(index) + '>' + renderInline(cell) + '</th>';
+      });
+      html += '</tr></thead><tbody>';
+      rows.forEach((row) => {
+        html += '<tr>';
+        for (let col = 0; col < headerCells.length; col++) {
+          html += '<td' + alignAttr(col) + '>' + renderInline(row[col] || '') + '</td>';
+        }
+        html += '</tr>';
+      });
+      html += '</tbody></table>';
+      return { html, next: i };
+    }
+
+        function serializeListItems(items) {
+        let html = '';
+        let i = 0;
+        while (i < items.length) {
+          const ordered = !!(items[i] && items[i].ordered);
+          const tag = ordered ? 'ol' : 'ul';
+          html += '<' + tag + '>';
+          while (i < items.length && !!(items[i].ordered) === ordered) {
+            const item = items[i++];
+            html += '<li>' + renderInline(item.content.join('\n'));
+            if (item.subItems && item.subItems.length) html += serializeListItems(item.subItems);
+            html += '</li>';
+          }
+          html += '</' + tag + '>';
+        }
+        return html;
+      }function renderListBlock(lines) {
+      const root = { items: [] };
+      const stack = [root];
+
+      lines.forEach((line) => {
+        if (!line.trim()) return;
+        const match = line.match(LIST_ITEM_RE);
+        const indent = expandTabs(match ? match[1] : line.match(/^\s*/)[0]).length;
+
+        if (match) {
+          while (stack.length > 1 && stack[stack.length - 1].indent >= indent) stack.pop();
+          const item = {
+            ordered: /\d/.test(match[2]),
+            content: [match[3]],
+            subItems: null,
+          };
+          const parent = stack[stack.length - 1];
+          if (parent.item) {
+            if (!parent.item.subItems) parent.item.subItems = [];
+            parent.item.subItems.push(item);
+          } else {
+            parent.items.push(item);
+          }
+          stack.push({ indent, item });
+        } else {
+          const top = stack[stack.length - 1];
+          const target = top.item || (top.items.length ? top.items[top.items.length - 1] : null);
+          if (target) target.content.push(line.trim());
+        }
+      });
+
+      return serializeListItems(root.items);
+    }
+
+    function collectListLines(lines, start) {
+      const buf = [];
+      let i = start;
+      let lastWasItem = false;
+      while (i < lines.length) {
+        const line = lines[i];
+        if (!line.trim()) {
+          let j = i;
+          while (j < lines.length && !lines[j].trim()) j++;
+          if (j < lines.length && LIST_ITEM_RE.test(lines[j])) {
+            buf.push('');
+            i = j;
+            lastWasItem = false;
+            continue;
+          }
+          break;
+        }
+        if (LIST_ITEM_RE.test(line) || (lastWasItem && /^\s{2,}\S/.test(line))) {
+          buf.push(line);
+          lastWasItem = LIST_ITEM_RE.test(line);
+          i++;
+          continue;
+        }
+        break;
+      }
+      return { lines: buf, next: i };
+    }
+
+    function renderBlocks(lines) {
+      let html = '';
+      let i = 0;
+
+      while (i < lines.length) {
+        const line = lines[i];
+
+        if (!line.trim()) { i++; continue; }
+
+        // 围栏代码块
+        const fence = line.match(FENCE_RE);
+        if (fence) {
+          const marker = fence[1][0];
+          const lang = fence[2];
+          const closeRe = new RegExp('^\\s*' + (marker === '`' ? '`' : '~') + '{3,}\\s*$');
+          const buf = [];
+          i++;
+          while (i < lines.length && !closeRe.test(lines[i])) { buf.push(lines[i]); i++; }
+          i++; // 跳过结尾围栏
+          const langAttr = lang ? ' class="language-' + escapeHtml(lang) + '"' : '';
+          html += '<pre><code' + langAttr + '>' + escapeHtml(buf.join('\n')) + '</code></pre>';
+          continue;
+        }
+
+        // 标题
+        const heading = line.match(HEADING_RE);
+        if (heading) {
+          const level = heading[1].length;
+          html += '<h' + level + '>' + renderInline(heading[2]) + '</h' + level + '>';
+          i++;
+          continue;
+        }
+
+        // 分割线
+        if (HR_RE.test(line)) { html += '<hr>'; i++; continue; }
+
+        // 引用块
+        if (/^\s{0,3}>/.test(line)) {
+          const buf = [];
+          while (i < lines.length) {
+            const current = lines[i];
+            if (/^\s{0,3}>/.test(current)) {
+              buf.push(current.replace(/^\s{0,3}>\s?/, ''));
+              i++;
+            } else if (current.trim() && !isBlockStart(current)) {
+              buf.push(current); // 懒延续
+              i++;
+            } else {
+              break;
+            }
+          }
+          html += '<blockquote>' + renderBlocks(buf) + '</blockquote>';
+          continue;
+        }
+
+        // 表格
+        if (line.includes('|') && i + 1 < lines.length
+          && lines[i + 1].includes('-') && lines[i + 1].includes('|')
+          && SEPARATOR_RE.test(lines[i + 1])) {
+          const table = renderTable(lines, i);
+          html += table.html;
+          i = table.next;
+          continue;
+        }
+
+        // 列表
+        if (LIST_ITEM_RE.test(line)) {
+          const collected = collectListLines(lines, i);
+          html += renderListBlock(collected.lines);
+          i = collected.next;
+          continue;
+        }
+
+        // 段落
+        const buf = [];
+        while (i < lines.length && lines[i].trim() && !isBlockStart(lines[i])) {
+          buf.push(lines[i]);
+          i++;
+        }
+        const parts = buf.map((part, index) => {
+          const hardBreak = /( {2,}|\\)$/.test(part);
+          const rendered = renderInline(part.replace(/(\s+|\\)+$/, ''));
+          return index < buf.length - 1 && hardBreak ? rendered + '<br>' : rendered;
+        });
+        html += '<p>' + parts.join('\n') + '</p>';
+      }
+
+      return html;
+    }
+
+    function renderMarkdown(source) {
+      const normalized = source.replace(/\r\n?/g, '\n');
+      if (!normalized.trim()) return '';
+      return renderBlocks(normalized.split('\n'));
+    }
+
+    /* ---------- 导出独立 HTML ---------- */
+
+    const EXPORT_CSS = [
+      ':root { color-scheme: light dark; }',
+      'body { margin: 0; padding: 2rem 1rem; background: #ffffff; color: #1d1d1f;',
+      '  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; }',
+      '@media (prefers-color-scheme: dark) { body { background: #161617; color: #f2f2f7; } }',
+      '.markdown-body { max-width: 46rem; margin: 0 auto; line-height: 1.75; word-wrap: break-word; }',
+      '.markdown-body > :first-child { margin-top: 0; }',
+      '.markdown-body h1, .markdown-body h2, .markdown-body h3,',
+      '.markdown-body h4, .markdown-body h5, .markdown-body h6 { margin: 1.4em 0 0.55em; line-height: 1.35; }',
+      '.markdown-body h1 { font-size: 1.7em; } .markdown-body h2 { font-size: 1.4em; }',
+      '.markdown-body h3 { font-size: 1.2em; } .markdown-body h4, .markdown-body h5, .markdown-body h6 { font-size: 1.05em; }',
+      '.markdown-body a { color: #0a84ff; text-decoration: none; }',
+      '.markdown-body a:hover { text-decoration: underline; }',
+      '.markdown-body ul, .markdown-body ol { padding-left: 1.6em; }',
+      '.markdown-body li { margin: 0.25em 0; }',
+      '.markdown-body blockquote { margin: 0.9em 0; padding: 0.2em 0.9em;',
+      '  border-left: 3px solid rgba(120, 120, 128, 0.45); opacity: 0.85; }',
+      '.markdown-body code { padding: 0.15em 0.4em; border-radius: 5px; background: rgba(120, 120, 128, 0.16);',
+      '  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; }',
+      '.markdown-body pre { margin: 0.9em 0; padding: 0.9rem 1.1rem; border-radius: 10px;',
+      '  background: rgba(120, 120, 128, 0.14); overflow-x: auto; line-height: 1.6; }',
+      '.markdown-body pre code { padding: 0; background: none; font-size: 0.9em; }',
+      '.markdown-body table { margin: 0.9em 0; border-collapse: collapse; max-width: 100%; }',
+      '.markdown-body th, .markdown-body td { padding: 0.4em 0.75em; border: 1px solid rgba(120, 120, 128, 0.35); text-align: left; }',
+      '.markdown-body th { background: rgba(120, 120, 128, 0.1); font-weight: 600; }',
+      '.markdown-body hr { margin: 1.4em 0; border: none; border-top: 1px solid rgba(120, 120, 128, 0.35); }',
+      '.markdown-body img { max-width: 100%; }',
+      '.markdown-body del { opacity: 0.65; }',
+    ].join('\n');
+
+    function documentTitle(source) {
+      const match = source.match(/^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$/m);
+      if (match) {
+        const plain = match[1]
+          .replace(/[*_`~]/g, '')
+          .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+          .trim();
+        if (plain) return plain;
+      }
+      return 'Markdown 导出';
+    }
+
+    function buildExportHtml(source) {
+      const bodyHtml = renderMarkdown(source);
+      const title = documentTitle(source);
+      return [
+        '<!doctype html>',
+        '<html lang="zh-CN">',
+        '<head>',
+        '<meta charset="utf-8">',
+        '<meta name="viewport" content="width=device-width, initial-scale=1">',
+        '<title>' + escapeHtml(title) + '</title>',
+        '<style>',
+        EXPORT_CSS,
+        '</style>',
+        '</head>',
+        '<body>',
+        '<main class="markdown-body">',
+        bodyHtml,
+        '</main>',
+        '</body>',
+        '</html>',
+        '',
+      ].join('\n');
+    }
+
+    function downloadBlob(content, filename, type) {
+      const blob = new Blob([content], { type });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      link.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportFilename() {
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      const stamp = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate())
+        + '-' + pad(now.getHours()) + pad(now.getMinutes());
+      return 'markdown-' + stamp + '.html';
+    }
+
+    /* ---------- 交互 ---------- */
+
+    let exportMessage = '';
+
+    function setExportMessage(text) {
+      exportMessage = text;
+    }
+
+    function updateStats() {
+      const value = input.value;
+      const chars = value.length;
+      const lines = value ? value.split('\n').length : 0;
+      stats.textContent = chars + ' 字符 · ' + lines + ' 行';
+    }
+
+    let renderTimer = 0;
+    function scheduleRender() {
+      clearTimeout(renderTimer);
+      renderTimer = setTimeout(() => {
+        preview.innerHTML = renderMarkdown(input.value);
+        updateStats();
+      }, 120);
+    }
+
+    input.addEventListener('input', scheduleRender);
+
+    input.addEventListener('keydown', (event) => {
+      if (event.key !== 'Tab') return;
+      event.preventDefault();
+      const start = input.selectionStart;
+      const end = input.selectionEnd;
+      input.setRangeText('  ', start, end, 'end');
+      scheduleRender();
+    });
+
+    exportBtn.addEventListener('click', () => {
+      if (!input.value.trim()) {
+        setExportMessage('没有可导出的内容。');
+        stats.textContent = '没有可导出的内容';
+        return;
+      }
+      downloadBlob(buildExportHtml(input.value), exportFilename(), 'text/html;charset=utf-8');
+      stats.textContent = '已导出 HTML 文件';
+    });
+
+    copyBtn.addEventListener('click', async () => {
+      if (!input.value.trim()) {
+        stats.textContent = '没有可复制的内容';
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(buildExportHtml(input.value));
+        stats.textContent = '已复制独立 HTML';
+      } catch {
+        stats.textContent = '复制失败，请检查浏览器权限';
+      }
+    });
+
+    clearBtn.addEventListener('click', () => {
+      input.value = '';
+      preview.innerHTML = '';
+      updateStats();
+      input.focus();
+    });
+
+    /* ---------- 示例内容 ---------- */
+
+    input.value = [
+      '# Markdown 预览',
+      '',
+      '这是一个**纯前端**的 Markdown 实时预览工具，*支持*中文与 `行内代码`，也可以 ~~删除线~~。',
+      '',
+      '## 支持的语法',
+      '',
+      '- **粗体**、*斜体*、***粗斜体***',
+      '- [链接](https://tools-4hs.pages.dev/) 与自动链接 <https://example.com>',
+      '- 行内代码：`const x = 1;`',
+      '- 嵌套列表：',
+      '  - 第一层子项',
+      '  - 第二层子项',
+      '    - 更深层内容',
+      '',
+      '1. 有序列表第一步',
+      '2. 有序列表第二步',
+      '',
+      '## 引用与代码',
+      '',
+      '> 好的工具应该安静地待在角落里。',
+      '> —— 某个前端工程师',
+      '',
+      '```js',
+      'function greet(name) {',
+      '  return `你好，${name}！`;',
+      '}',
+      '',
+      'console.log(greet("Markdown"));',
+      '```',
+      '',
+      '## 表格',
+      '',
+      '| 功能 | 状态 | 对齐 |',
+      '| --- | :---: | ---: |',
+      '| 标题 / 列表 / 引用 | ✅ | 左 |',
+      '| 代码块 / 表格 | ✅ | 中 |',
+      '| 粗体 / 斜体 / 链接 | ✅ | 右 |',
+      '',
+      '---',
+      '',
+      '写好后点上方「导出 HTML」，即可得到带样式的独立页面。',
+      '',
+    ].join('\n');
+
+    preview.innerHTML = renderMarkdown(input.value);
+    updateStats();
+  </script>
+</body>
+</html>

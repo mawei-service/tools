@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="生成带 Logo 的二维码，或上传图片解析二维码内容。">
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <title>二维码 · Tools</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/style.css?v=7">
+  <style>
+    .qr-workspace { display: grid; gap: var(--space-5); }
+    .qr-section-head { display: grid; gap: var(--space-1); }
+    .qr-section-title { margin: 0; font-size: var(--text-title-3); line-height: 1.3; font-weight: 700; }
+    .qr-section-desc { margin: 0; color: var(--label-2); font-size: var(--text-subhead); line-height: 1.45; }
+    .qr-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+    .qr-control { display: grid; gap: var(--space-2); min-width: 0; }
+    .qr-control--wide { grid-column: 1 / -1; }
+    .qr-logo-row { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+    .qr-logo-preview {
+      width: 44px; height: 44px; flex-shrink: 0; object-fit: contain;
+      border-radius: var(--radius-sm); background: var(--fill-2); padding: 4px;
+    }
+    .qr-preview-wrap {
+      display: grid; place-items: center; gap: var(--space-3);
+      padding: var(--space-4); border-radius: var(--radius-md); background: var(--fill-2);
+    }
+    .qr-canvas {
+      display: block; width: min(100%, 384px); height: auto;
+      border-radius: var(--radius-sm); background: #ffffff;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    }
+    .qr-decode-preview {
+      display: block; width: min(100%, 320px); max-height: 320px; object-fit: contain;
+      border-radius: var(--radius-md); background: var(--fill-2);
+    }
+    .qr-range { width: 100%; accent-color: var(--accent); }
+    .qr-range-value { font-variant-numeric: tabular-nums; color: var(--label-2); font-size: var(--text-footnote); }
+    @media (max-width: 599.98px) {
+      .qr-controls { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body data-page="qr">
+  <a class="skip-link" href="#main">跳到主要内容</a>
+  <div class="split">
+    <aside class="sidebar glass" id="site-sidebar" aria-label="侧边导航"></aside>
+    <div class="content-col">
+      <header class="toolbar glass">
+        <a class="toolbar-brand" href="/" aria-label="Tools 首页"><span class="brand-mark" aria-hidden="true">T</span><span>Tools</span></a>
+        <h1 class="toolbar-title">二维码</h1>
+      </header>
+      <main class="screen" id="main">
+        <p class="page-intro">从文本生成二维码，支持尺寸、容错等级与 Logo 合成；也可以上传图片解析内容。</p>
+
+        <div class="qr-workspace">
+          <section class="card panel" aria-labelledby="qr-generate-title">
+            <div class="qr-section-head">
+              <h2 class="qr-section-title" id="qr-generate-title">生成二维码</h2>
+              <p class="qr-section-desc">支持中文、URL、文本。Logo 会居中绘制在二维码上。</p>
+            </div>
+
+            <div>
+              <label class="field-label" for="qr-text">二维码内容</label>
+              <textarea id="qr-text" class="field" spellcheck="false" placeholder="输入文本或 URL，例如 https://tools-4hs.pages.dev/">https://tools-4hs.pages.dev/</textarea>
+            </div>
+
+            <div class="qr-controls">
+              <div class="qr-control">
+                <label class="field-label" for="qr-size">图片尺寸（px）</label>
+                <input id="qr-size" class="field" type="number" min="160" max="1024" step="8" value="384" inputmode="numeric">
+              </div>
+              <div class="qr-control">
+                <label class="field-label" for="qr-ecl">容错等级</label>
+                <select id="qr-ecl" class="field">
+                  <option value="L">L · 7%</option>
+                  <option value="M" selected>M · 15%</option>
+                  <option value="Q">Q · 25%</option>
+                  <option value="H">H · 30%</option>
+                </select>
+              </div>
+              <div class="qr-control qr-control--wide">
+                <span class="field-label" id="qr-logo-label">Logo（可选）</span>
+                <div class="qr-logo-row" role="group" aria-labelledby="qr-logo-label">
+                  <label class="btn btn--tinted" for="qr-logo-file">选择 Logo</label>
+                  <input id="qr-logo-file" type="file" accept="image/*" hidden>
+                  <img id="qr-logo-preview" class="qr-logo-preview" alt="Logo 预览" hidden>
+                  <span class="file-info" id="qr-logo-info">未选择 Logo</span>
+                  <button class="btn btn--plain" id="qr-logo-clear" type="button" hidden>移除</button>
+                </div>
+              </div>
+              <div class="qr-control qr-control--wide" id="qr-logo-scale-control" hidden>
+                <label class="field-label" for="qr-logo-scale">Logo 占比 <span class="qr-range-value" id="qr-logo-scale-value">22%</span></label>
+                <input id="qr-logo-scale" class="qr-range" type="range" min="12" max="32" step="1" value="22">
+              </div>
+            </div>
+
+            <div class="tool-actions">
+              <button class="btn btn--prominent" id="qr-generate" type="button">生成 / 更新</button>
+              <button class="btn btn--tinted" id="qr-download" type="button" disabled>下载 PNG</button>
+            </div>
+
+            <div class="qr-preview-wrap">
+              <canvas id="qr-canvas" class="qr-canvas" width="384" height="384" aria-label="二维码预览">二维码预览</canvas>
+              <p class="message" id="qr-generate-message" role="status">正在加载二维码库…</p>
+            </div>
+          </section>
+
+          <section class="card panel" aria-labelledby="qr-decode-title">
+            <div class="qr-section-head">
+              <h2 class="qr-section-title" id="qr-decode-title">解析二维码</h2>
+              <p class="qr-section-desc">上传二维码图片，自动识别其中的文本内容。</p>
+            </div>
+
+            <div class="tool-actions">
+              <label class="btn btn--tinted" for="qr-decode-file">上传图片</label>
+              <input id="qr-decode-file" type="file" accept="image/*" hidden>
+              <span class="file-info" id="qr-decode-info">未选择图片</span>
+            </div>
+
+            <img id="qr-decode-preview" class="qr-decode-preview" alt="待解析二维码预览" hidden>
+            <pre class="code-output" id="qr-decode-output" aria-label="解析结果" hidden></pre>
+            <div class="tool-actions">
+              <button class="btn btn--plain" id="qr-decode-copy" type="button" hidden>复制内容</button>
+            </div>
+            <p class="message" id="qr-decode-message" role="status"></p>
+          </section>
+        </div>
+      </main>
+      <footer class="site-footer">
+        <span>Tools</span><span aria-hidden="true">·</span><span>纯前端 · 无追踪</span>
+      </footer>
+    </div>
+  </div>
+  <nav class="tabbar glass" id="site-tabbar" aria-label="底部导航"></nav>
+
+  <script src="/assets/js/nav.js?v=7" type="module"></script>
+  <script type="module">
+    const textInput = document.querySelector('#qr-text');
+    const sizeInput = document.querySelector('#qr-size');
+    const eclInput = document.querySelector('#qr-ecl');
+    const logoFile = document.querySelector('#qr-logo-file');
+    const logoPreview = document.querySelector('#qr-logo-preview');
+    const logoInfo = document.querySelector('#qr-logo-info');
+    const logoClear = document.querySelector('#qr-logo-clear');
+    const logoScaleControl = document.querySelector('#qr-logo-scale-control');
+    const logoScale = document.querySelector('#qr-logo-scale');
+    const logoScaleValue = document.querySelector('#qr-logo-scale-value');
+    const generateBtn = document.querySelector('#qr-generate');
+    const downloadBtn = document.querySelector('#qr-download');
+    const canvas = document.querySelector('#qr-canvas');
+    const generateMessage = document.querySelector('#qr-generate-message');
+
+    const decodeFile = document.querySelector('#qr-decode-file');
+    const decodeInfo = document.querySelector('#qr-decode-info');
+    const decodePreview = document.querySelector('#qr-decode-preview');
+    const decodeOutput = document.querySelector('#qr-decode-output');
+    const decodeCopy = document.querySelector('#qr-decode-copy');
+    const decodeMessage = document.querySelector('#qr-decode-message');
+
+    const QR_LIB_URLS = [
+      'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js',
+      'https://unpkg.com/qrcode-generator@1.4.4/qrcode.min.js',
+    ];
+    const JSQR_URLS = [
+      'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js',
+      'https://unpkg.com/jsqr@1.4.0/dist/jsQR.min.js',
+    ];
+
+    let logoImage = null;
+    let qrLibrary = null;
+    let jsQRLibrary = null;
+    let qrLibraryFailed = false;
+    let jsQRLibraryFailed = false;
+
+    function loadScript(urls, globalName) {
+      if (window[globalName]) return Promise.resolve(window[globalName]);
+      return new Promise((resolve, reject) => {
+        let index = 0;
+        const tryNext = () => {
+          if (index >= urls.length) {
+            reject(new Error(`${globalName} 加载失败`));
+            return;
+          }
+          const script = document.createElement('script');
+          script.src = urls[index++];
+          script.async = false;
+          script.onload = () => window[globalName] ? resolve(window[globalName]) : tryNext();
+          script.onerror = tryNext;
+          document.head.append(script);
+        };
+        tryNext();
+      });
+    }
+
+    function setGenerateMessage(text, isError = false) {
+      generateMessage.textContent = text;
+      generateMessage.classList.toggle('message--error', isError);
+    }
+
+    function setDecodeMessage(text, isError = false) {
+      decodeMessage.textContent = text;
+      decodeMessage.classList.toggle('message--error', isError);
+    }
+
+    function formatBytes(bytes) {
+      if (bytes < 1024) return `${bytes} B`;
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+      return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+    }
+
+    function fileToObjectUrl(file) {
+      return URL.createObjectURL(file);
+    }
+
+    function loadImageFromFile(file) {
+      return new Promise((resolve, reject) => {
+        const url = fileToObjectUrl(file);
+        const image = new Image();
+        image.onload = () => resolve({ image, url, width: image.naturalWidth, height: image.naturalHeight });
+        image.onerror = () => {
+          URL.revokeObjectURL(url);
+          reject(new Error('图片读取失败'));
+        };
+        image.src = url;
+      });
+    }
+
+    async function ensureQrLibrary() {
+      if (qrLibrary) return qrLibrary;
+      if (qrLibraryFailed) throw new Error('二维码生成库加载失败，请检查网络后刷新。');
+      try {
+        qrLibrary = await loadScript(QR_LIB_URLS, 'qrcode');
+        if (qrLibrary.stringToBytesFuncs?.['UTF-8']) {
+          qrLibrary.stringToBytes = qrLibrary.stringToBytesFuncs['UTF-8'];
+        }
+        return qrLibrary;
+      } catch (error) {
+        qrLibraryFailed = true;
+        throw error;
+      }
+    }
+
+    async function ensureJsQR() {
+      if (jsQRLibrary) return jsQRLibrary;
+      if (jsQRLibraryFailed) return null;
+      try {
+        jsQRLibrary = await loadScript(JSQR_URLS, 'jsQR');
+        return jsQRLibrary;
+      } catch {
+        jsQRLibraryFailed = true;
+        return null;
+      }
+    }
+
+    function roundRectPath(ctx, x, y, width, height, radius) {
+      const r = Math.min(radius, width / 2, height / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + width, y, x + width, y + height, r);
+      ctx.arcTo(x + width, y + height, x, y + height, r);
+      ctx.arcTo(x, y + height, x, y, r);
+      ctx.arcTo(x, y, x + width, y, r);
+      ctx.closePath();
+    }
+
+    function drawQr(qr, pixelSize, logo) {
+      const quietModules = 4;
+      const moduleCount = qr.getModuleCount();
+      const totalModules = moduleCount + quietModules * 2;
+      const scale = Math.max(2, Math.floor(pixelSize / totalModules));
+      const size = totalModules * scale;
+      const offset = quietModules * scale;
+
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, size, size);
+      ctx.fillStyle = '#000000';
+      for (let row = 0; row < moduleCount; row++) {
+        for (let col = 0; col < moduleCount; col++) {
+          if (qr.isDark(row, col)) {
+            ctx.fillRect(offset + col * scale, offset + row * scale, scale, scale);
+          }
+        }
+      }
+
+      if (logo?.image) {
+        const ratio = Number(logoScale.value) / 100;
+        const maxLogo = Math.round(size * ratio);
+        const minLogo = Math.max(40, Math.round(size * 0.12));
+        const logoSize = Math.max(minLogo, Math.min(maxLogo, Math.min(logo.width, logo.height)));
+        const x = Math.round((size - logoSize) / 2);
+        const y = Math.round((size - logoSize) / 2);
+        const padding = Math.max(4, Math.round(logoSize * 0.08));
+
+        ctx.fillStyle = '#ffffff';
+        roundRectPath(ctx, x - padding, y - padding, logoSize + padding * 2, logoSize + padding * 2, Math.round(logoSize * 0.18));
+        ctx.fill();
+
+        const fit = Math.min(logoSize / logo.width, logoSize / logo.height);
+        const drawWidth = logo.width * fit;
+        const drawHeight = logo.height * fit;
+        ctx.drawImage(
+          logo.image,
+          Math.round((size - drawWidth) / 2),
+          Math.round((size - drawHeight) / 2),
+          Math.round(drawWidth),
+          Math.round(drawHeight)
+        );
+      }
+    }
+
+    async function generateQr() {
+      const text = textInput.value.trim();
+      if (!text) {
+        setGenerateMessage('请输入二维码内容。', true);
+        return;
+      }
+
+      let library;
+      try {
+        library = await ensureQrLibrary();
+      } catch (error) {
+        setGenerateMessage(error.message, true);
+        return;
+      }
+
+      const requestedSize = Number(sizeInput.value);
+      const pixelSize = Number.isFinite(requestedSize)
+        ? Math.min(1024, Math.max(160, Math.round(requestedSize)))
+        : 384;
+      if (String(pixelSize) !== sizeInput.value) sizeInput.value = String(pixelSize);
+
+      try {
+        const qr = library(0, eclInput.value);
+        qr.addData(text);
+        qr.make();
+        drawQr(qr, pixelSize, logoImage);
+        downloadBtn.disabled = false;
+        setGenerateMessage(`生成成功：${qr.getModuleCount()} × ${qr.getModuleCount()} 模块，容错等级 ${eclInput.value}。`);
+      } catch (error) {
+        setGenerateMessage(error?.message ? `生成失败：${error.message}` : '生成失败，内容可能过长。', true);
+      }
+    }
+
+    function downloadPng() {
+      if (downloadBtn.disabled || !canvas.width) return;
+      canvas.toBlob((blob) => {
+        if (!blob) {
+          setGenerateMessage('PNG 导出失败，请重试。', true);
+          return;
+        }
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `qr-${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}.png`;
+        link.click();
+        URL.revokeObjectURL(url);
+        setGenerateMessage(`已下载 PNG（${formatBytes(blob.size)}）。`);
+      }, 'image/png');
+    }
+
+    async function decodeImageFile(file) {
+      if (!file) return;
+      decodeInfo.textContent = `${file.name} · ${formatBytes(file.size)}`;
+      decodePreview.hidden = false;
+      decodeOutput.hidden = true;
+      decodeCopy.hidden = true;
+      setDecodeMessage('解析中…');
+
+      try {
+        const loaded = await loadImageFromFile(file);
+        decodePreview.src = loaded.url;
+
+        const maxSide = 1600;
+        const fit = Math.min(1, maxSide / Math.max(loaded.width, loaded.height));
+        const width = Math.max(1, Math.round(loaded.width * fit));
+        const height = Math.max(1, Math.round(loaded.height * fit));
+        const workCanvas = document.createElement('canvas');
+        workCanvas.width = width;
+        workCanvas.height = height;
+        const ctx = workCanvas.getContext('2d', { willReadFrequently: true });
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(loaded.image, 0, 0, width, height);
+
+        let result = null;
+        const jsQR = await ensureJsQR();
+        if (jsQR) {
+          const imageData = ctx.getImageData(0, 0, width, height);
+          result = jsQR(imageData.data, width, height, { inversionAttempts: 'dontInvert' });
+        }
+        if (!result && 'BarcodeDetector' in window) {
+          try {
+            const detector = new BarcodeDetector({ formats: ['qr_code'] });
+            const codes = await detector.detect(workCanvas);
+            if (codes.length) result = { data: codes[0].rawValue };
+          } catch {
+            /* BarcodeDetector is optional. */
+          }
+        }
+
+        if (!result?.data) {
+          setDecodeMessage(jsQR || 'BarcodeDetector' in window
+            ? '没有识别到二维码，请换一张更清晰的图片。'
+            : '解析库加载失败，且浏览器不支持 BarcodeDetector。', true);
+          return;
+        }
+
+        decodeOutput.textContent = result.data;
+        decodeOutput.hidden = false;
+        decodeCopy.hidden = false;
+        setDecodeMessage('解析成功。');
+      } catch (error) {
+        setDecodeMessage(error?.message || '图片解析失败。', true);
+      }
+    }
+
+    logoFile.addEventListener('change', async () => {
+      const file = logoFile.files?.[0];
+      if (!file) return;
+      try {
+        const loaded = await loadImageFromFile(file);
+        if (logoImage) URL.revokeObjectURL(logoImage.url);
+        logoImage = loaded;
+        logoPreview.src = loaded.url;
+        logoPreview.hidden = false;
+        logoInfo.textContent = `${file.name} · ${loaded.width}×${loaded.height}`;
+        logoClear.hidden = false;
+        logoScaleControl.hidden = false;
+        setGenerateMessage(`已选择 Logo：${file.name}。点击「生成 / 更新」合成。`);
+      } catch (error) {
+        setGenerateMessage(error.message, true);
+      }
+    });
+
+    logoClear.addEventListener('click', () => {
+      if (logoImage) URL.revokeObjectURL(logoImage.url);
+      logoImage = null;
+      logoFile.value = '';
+      logoPreview.hidden = true;
+      logoPreview.removeAttribute('src');
+      logoInfo.textContent = '未选择 Logo';
+      logoClear.hidden = true;
+      logoScaleControl.hidden = true;
+      setGenerateMessage('已移除 Logo。点击「生成 / 更新」恢复无 Logo 二维码。');
+    });
+
+    logoScale.addEventListener('input', () => {
+      logoScaleValue.textContent = `${logoScale.value}%`;
+    });
+
+    textInput.addEventListener('keydown', (event) => {
+      if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') generateQr();
+    });
+    generateBtn.addEventListener('click', generateQr);
+    downloadBtn.addEventListener('click', downloadPng);
+
+    decodeFile.addEventListener('change', () => {
+      decodeImageFile(decodeFile.files?.[0]).catch((error) => setDecodeMessage(error.message, true));
+    });
+    decodeCopy.addEventListener('click', async () => {
+      if (!decodeOutput.textContent) return;
+      try {
+        await navigator.clipboard.writeText(decodeOutput.textContent);
+        setDecodeMessage('已复制解析内容。');
+      } catch {
+        setDecodeMessage('复制失败，请手动选择内容。', true);
+      }
+    });
+
+    ensureQrLibrary()
+      .then(() => {
+        setGenerateMessage('库已就绪，点击「生成 / 更新」。');
+        return generateQr();
+      })
+      .catch((error) => setGenerateMessage(error.message, true));
+    ensureJsQR();
+  </script>
+</body>
+</html>

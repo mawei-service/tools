@@ -1,0 +1,600 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="实时统计字符数、汉字数、行数与词数，查看词频分布，并一键去重、排序与复制文本。">
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <title>字数统计 · Tools</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/style.css?v=7">
+  <style>
+    body[data-page="text"] .text-workspace { display: grid; gap: var(--space-5); }
+
+    body[data-page="text"] .text-head { display: grid; gap: var(--space-1); }
+
+    body[data-page="text"] .text-editor {
+      min-height: 260px;
+      font-family: var(--font-mono);
+      font-size: var(--text-subhead);
+      line-height: 1.65;
+    }
+
+    body[data-page="text"] .text-stats {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+      gap: var(--space-3);
+    }
+
+    body[data-page="text"] .text-stat {
+      display: grid;
+      gap: 2px;
+      align-content: start;
+      min-width: 0;
+      padding: var(--space-3);
+      border-radius: var(--radius-md);
+      background: var(--fill-2);
+    }
+
+    body[data-page="text"] .text-stat .stat-value { font-size: var(--text-title-3); }
+
+    body[data-page="text"] .text-hint {
+      margin: 0;
+      color: var(--label-2);
+      font-size: var(--text-footnote);
+      line-height: 1.5;
+    }
+
+    body[data-page="text"] .text-freq {
+      display: grid;
+      overflow: hidden;
+      border-radius: var(--radius-md);
+      background: var(--fill-2);
+    }
+
+    body[data-page="text"] .text-freq-row {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      padding: 10px var(--space-4);
+      overflow: hidden;
+    }
+
+    body[data-page="text"] .text-freq-row + .text-freq-row { border-top: 0.5px solid var(--separator); }
+
+    body[data-page="text"] .text-freq-bar {
+      position: absolute;
+      inset: 0 auto 0 0;
+      background: color-mix(in srgb, var(--accent) 16%, transparent);
+      pointer-events: none;
+    }
+
+    body[data-page="text"] .text-freq-word {
+      position: relative;
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow-wrap: anywhere;
+      font-size: var(--text-subhead);
+    }
+
+    body[data-page="text"] .text-freq-count {
+      position: relative;
+      flex-shrink: 0;
+      color: var(--label-2);
+      font-family: var(--font-mono);
+      font-size: var(--text-footnote);
+      font-variant-numeric: tabular-nums;
+    }
+
+    body[data-page="text"] .text-empty { padding: var(--space-6) var(--space-4); }
+
+    @media (max-width: 599.98px) {
+      body[data-page="text"] .text-editor { min-height: 200px; }
+    }
+  </style>
+</head>
+<body data-page="text">
+  <a class="skip-link" href="#main">跳到主要内容</a>
+
+  <div class="split">
+    <aside class="sidebar glass" id="site-sidebar" aria-label="侧边导航"></aside>
+
+    <div class="content-col">
+      <header class="toolbar glass">
+        <a class="toolbar-brand" href="/" aria-label="Tools 首页"><span class="brand-mark" aria-hidden="true">T</span><span>Tools</span></a>
+        <h1 class="toolbar-title">字数统计</h1>
+      </header>
+
+      <main class="screen" id="main">
+        <p class="page-intro">粘贴文本即可实时统计字符、汉字、行数与词数，查看词频分布，并一键去重、排序与复制。</p>
+
+        <div class="text-workspace">
+          <!-- ==================== 输入 ==================== -->
+          <section class="card panel" aria-labelledby="text-input-title">
+            <div class="text-head">
+              <h2 class="panel-heading" id="text-input-title">文本输入</h2>
+              <p class="panel-desc">统计随输入实时更新；下方「行整理」按钮会直接改写这里的文本，可撤销。</p>
+            </div>
+
+            <label class="visually-hidden" for="text-editor">待统计与整理的文本</label>
+            <textarea id="text-editor" class="field text-editor" spellcheck="false" placeholder="在此粘贴或输入文本…"></textarea>
+
+            <div class="tool-actions">
+              <button class="btn btn--tinted" id="text-copy" type="button">复制文本</button>
+              <button class="btn btn--tinted" id="text-report" type="button">复制统计报告</button>
+              <button class="btn btn--plain" id="text-undo" type="button" disabled>撤销</button>
+              <button class="btn btn--plain" id="text-clear" type="button">清空</button>
+            </div>
+
+            <p class="message" id="text-message" role="status"></p>
+          </section>
+
+          <!-- ==================== 统计 ==================== -->
+          <section class="card panel" aria-labelledby="text-stats-title">
+            <div class="text-head">
+              <h2 class="panel-heading" id="text-stats-title">统计结果</h2>
+              <p class="panel-desc">字符按 Unicode 码点统计（一个 emoji 记 1）；「UTF-16 码元」为 <code>string.length</code>，代理对记 2。</p>
+            </div>
+            <ul class="text-stats" id="text-stats"></ul>
+          </section>
+
+          <!-- ==================== 行整理 ==================== -->
+          <section class="card panel" aria-labelledby="text-lines-title">
+            <div class="text-head">
+              <h2 class="panel-heading" id="text-lines-title">行整理</h2>
+              <p class="panel-desc">按行去重与排序，结果写回上方输入框。</p>
+            </div>
+
+            <div class="field-inline">
+              <div>
+                <label class="field-label" for="text-sort-dir">排序方向</label>
+                <select id="text-sort-dir" class="field">
+                  <option value="asc" selected>升序（A→Z / 小→大）</option>
+                  <option value="desc">降序（Z→A / 大→小）</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label" for="text-sort-case">大小写</label>
+                <select id="text-sort-case" class="field">
+                  <option value="ignore" selected>忽略大小写</option>
+                  <option value="sensitive">区分大小写</option>
+                </select>
+              </div>
+            </div>
+
+            <fieldset class="check-set">
+              <legend class="field-label">整理选项</legend>
+              <div class="check-row">
+                <label class="check"><input type="checkbox" id="text-trim" checked>去除首尾空格</label>
+                <label class="check"><input type="checkbox" id="text-drop-blank">忽略空行</label>
+                <label class="check"><input type="checkbox" id="text-dedupe-last">去重时保留最后一次</label>
+              </div>
+            </fieldset>
+
+            <div class="tool-actions">
+              <button class="btn btn--prominent" id="text-dedupe" type="button">去除重复行</button>
+              <button class="btn btn--tinted" id="text-sort" type="button">按行排序</button>
+            </div>
+
+            <p class="message" id="text-lines-message" role="status"></p>
+          </section>
+
+          <!-- ==================== 词频 ==================== -->
+          <section class="card panel" aria-labelledby="text-freq-title">
+            <div class="text-head">
+              <h2 class="panel-heading" id="text-freq-title">词频 Top</h2>
+              <p class="panel-desc">中文按分词逐字/逐词计数，英文按单词计数；可过滤大小写、纯数字与常见虚词。</p>
+            </div>
+
+            <div class="field-inline">
+              <div>
+                <label class="field-label" for="text-freq-limit">显示条数</label>
+                <select id="text-freq-limit" class="field">
+                  <option value="10" selected>Top 10</option>
+                  <option value="20">Top 20</option>
+                  <option value="50">Top 50</option>
+                  <option value="0">全部</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label" for="text-freq-min">最小词长（码点数）</label>
+                <input id="text-freq-min" class="field" type="number" min="1" max="20" step="1" value="1" inputmode="numeric">
+              </div>
+            </div>
+
+            <fieldset class="check-set">
+              <legend class="field-label">过滤选项</legend>
+              <div class="check-row">
+                <label class="check"><input type="checkbox" id="text-freq-case" checked>忽略大小写</label>
+                <label class="check"><input type="checkbox" id="text-freq-digits">忽略纯数字</label>
+                <label class="check"><input type="checkbox" id="text-freq-stop">过滤常见虚词</label>
+              </div>
+            </fieldset>
+
+            <p class="text-hint" id="text-freq-meta" role="status"></p>
+
+            <div class="text-freq" id="text-freq-list"></div>
+            <p class="empty-state text-empty" id="text-freq-empty" hidden>输入文本后显示词频。</p>
+
+            <div class="tool-actions">
+              <button class="btn btn--tinted" id="text-freq-copy" type="button">复制词频</button>
+            </div>
+          </section>
+        </div>
+      </main>
+
+      <footer class="site-footer">
+        <span>Tools</span><span aria-hidden="true">·</span><span>纯前端 · 无追踪</span>
+      </footer>
+    </div>
+  </div>
+
+  <nav class="tabbar glass" id="site-tabbar" aria-label="底部导航"></nav>
+
+  <script src="/assets/js/nav.js?v=7" type="module"></script>
+  <script type="module">
+    const editor = document.querySelector('#text-editor');
+    const messageEl = document.querySelector('#text-message');
+    const statsEl = document.querySelector('#text-stats');
+    const undoBtn = document.querySelector('#text-undo');
+    const freqListEl = document.querySelector('#text-freq-list');
+    const freqEmptyEl = document.querySelector('#text-freq-empty');
+    const freqMetaEl = document.querySelector('#text-freq-meta');
+
+    const DRAFT_KEY = 'tools:text-draft';
+    const HISTORY_LIMIT = 60;
+    const history = [];
+
+    const HAN_RE = /[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF\u{20000}-\u{2FA1F}]/gu;
+    const WORD_FALLBACK_RE = /[\p{Script=Han}]|[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu;
+    const DIGITS_RE = /^[\p{N}]+$/u;
+    const segmenter = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('zh', { granularity: 'word' }) : null;
+
+    const STOP_WORDS = new Set((
+      '的 了 是 在 和 与 及 或 也 都 就 而 被 把 让 给 对 跟 向 从 到 当 着 没 无 不 很 更 最 太 才 只 又 再 还 却 ' +
+      '甚至 因此 所以 但是 而且 或者 并且 如果 虽然 因为 这个 那个 什么 怎么 为了 一个 一些 我们 你们 他们 它们 她 他 它 ' +
+      '之 其 此 该 等 以及 关于 进行 通过 可以 应该 需要 已经 一直 可能 现在 这个 那个 ' +
+      'the a an of to and or is are was were be been being in on at by for with as that this these those it its not no ' +
+      'has have had do does did will would can could shall should may might'
+    ).split(/\s+/).filter(Boolean));
+
+    /* ---------- 基础工具 ---------- */
+    function setMessage(el, text, isError) {
+      el.textContent = text || '';
+      el.classList.toggle('message--error', Boolean(isError));
+    }
+
+    function formatInt(value) {
+      return value.toLocaleString('zh-CN');
+    }
+
+    function splitLines(text) {
+      return text === '' ? [] : text.split(/\r\n|\r|\n/);
+    }
+
+    async function copyText(text) {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        return;
+      }
+      const helper = document.createElement('textarea');
+      helper.value = text;
+      helper.setAttribute('readonly', '');
+      helper.style.position = 'fixed';
+      helper.style.opacity = '0';
+      document.body.append(helper);
+      helper.select();
+      document.execCommand('copy');
+      helper.remove();
+    }
+
+    /* ---------- 统计 ---------- */
+    const STAT_DEFS = [
+      { key: 'chars', label: '字符（含空白）' },
+      { key: 'charsNoSpace', label: '字符（不含空白）' },
+      { key: 'utf16', label: 'UTF-16 码元' },
+      { key: 'han', label: '汉字数' },
+      { key: 'lines', label: '行数' },
+      { key: 'words', label: '词数' },
+    ];
+
+    function countWords(text) {
+      if (segmenter) {
+        let total = 0;
+        for (const part of segmenter.segment(text)) {
+          if (part.isWordLike) total += 1;
+        }
+        return total;
+      }
+      return (text.match(WORD_FALLBACK_RE) || []).length;
+    }
+
+    function computeStats(text) {
+      const codePoints = Array.from(text);
+      return {
+        chars: codePoints.length,
+        charsNoSpace: codePoints.filter((ch) => !/\s/.test(ch)).length,
+        utf16: text.length,
+        han: (text.match(HAN_RE) || []).length,
+        lines: splitLines(text).length,
+        words: countWords(text),
+      };
+    }
+
+    function renderStats(stats) {
+      const fragment = document.createDocumentFragment();
+      for (const def of STAT_DEFS) {
+        const item = document.createElement('li');
+        item.className = 'text-stat';
+        const value = document.createElement('span');
+        value.className = 'stat-value';
+        value.textContent = formatInt(stats[def.key]);
+        const label = document.createElement('span');
+        label.className = 'stat-label';
+        label.textContent = def.label;
+        item.append(value, label);
+        fragment.append(item);
+      }
+      statsEl.replaceChildren(fragment);
+    }
+
+    /* ---------- 词频 ---------- */
+    function frequencyOptions() {
+      return {
+        limit: Number(document.querySelector('#text-freq-limit').value) || 0,
+        minLength: Math.max(1, Number(document.querySelector('#text-freq-min').value) || 1),
+        ignoreCase: document.querySelector('#text-freq-case').checked,
+        ignoreDigits: document.querySelector('#text-freq-digits').checked,
+        stopWords: document.querySelector('#text-freq-stop').checked,
+      };
+    }
+
+    function tokenizeWords(text) {
+      if (segmenter) {
+        const words = [];
+        for (const part of segmenter.segment(text)) {
+          if (part.isWordLike) words.push(part.segment);
+        }
+        return words;
+      }
+      return text.match(WORD_FALLBACK_RE) || [];
+    }
+
+    function computeFrequency(text, options) {
+      const counts = new Map();
+      const order = new Map();
+      let index = 0;
+      for (const raw of tokenizeWords(text)) {
+        let word = raw;
+        if (options.ignoreCase) word = word.toLowerCase();
+        const length = Array.from(word).length;
+        if (length < options.minLength) continue;
+        if (options.ignoreDigits && DIGITS_RE.test(word)) continue;
+        if (options.stopWords && STOP_WORDS.has(word.toLowerCase())) continue;
+        counts.set(word, (counts.get(word) || 0) + 1);
+        if (!order.has(word)) order.set(word, index);
+        index += 1;
+      }
+      const rows = [...counts.entries()].map(([word, count]) => ({ word, count }));
+      rows.sort((a, b) => (b.count - a.count) || (order.get(a.word) - order.get(b.word)));
+      const total = rows.reduce((sum, row) => sum + row.count, 0);
+      return { rows, total };
+    }
+
+    let currentFrequency = { rows: [], total: 0 };
+
+    function renderFrequency() {
+      const { rows, total } = currentFrequency;
+      freqListEl.replaceChildren();
+      if (!rows.length) {
+        freqEmptyEl.hidden = false;
+        freqMetaEl.textContent = '';
+        return;
+      }
+      freqEmptyEl.hidden = true;
+      const limit = frequencyOptions().limit;
+      const shown = limit > 0 ? rows.slice(0, limit) : rows;
+      const max = rows[0].count;
+      const fragment = document.createDocumentFragment();
+      for (const row of shown) {
+        const item = document.createElement('div');
+        item.className = 'text-freq-row';
+        const bar = document.createElement('span');
+        bar.className = 'text-freq-bar';
+        bar.style.width = Math.max(2, (row.count / max) * 100) + '%';
+        const word = document.createElement('span');
+        word.className = 'text-freq-word';
+        word.textContent = row.word;
+        const meta = document.createElement('span');
+        meta.className = 'text-freq-count';
+        meta.textContent = `${row.count} 次 · ${((row.count / total) * 100).toFixed(1)}%`;
+        item.append(bar, word, meta);
+        fragment.append(item);
+      }
+      freqListEl.append(fragment);
+      freqMetaEl.textContent = `共 ${formatInt(total)} 个词 · ${formatInt(rows.length)} 个不同词${limit > 0 ? ` · 显示前 ${shown.length} 条` : ''}`;
+    }
+
+    function refresh() {
+      const text = editor.value;
+      renderStats(computeStats(text));
+      currentFrequency = computeFrequency(text, frequencyOptions());
+      renderFrequency();
+      saveDraft();
+    }
+
+    /* ---------- 草稿 ---------- */
+    function saveDraft() {
+      try {
+        localStorage.setItem(DRAFT_KEY, editor.value);
+      } catch { /* 隐私模式等情况忽略 */ }
+    }
+
+    function restoreDraft() {
+      try {
+        const raw = localStorage.getItem(DRAFT_KEY);
+        if (raw !== null) editor.value = raw;
+      } catch { /* 忽略 */ }
+    }
+
+    /* ---------- 撤销 ---------- */
+    function syncUndo() {
+      undoBtn.disabled = history.length === 0;
+    }
+
+    function pushHistory() {
+      history.push(editor.value);
+      if (history.length > HISTORY_LIMIT) history.shift();
+      syncUndo();
+    }
+
+    function undo() {
+      const previous = history.pop();
+      if (previous === undefined) return;
+      editor.value = previous;
+      syncUndo();
+      refresh();
+      setMessage(messageEl, history.length ? `已撤销（还可撤销 ${history.length} 步）` : '已撤销', false);
+    }
+
+    /* ---------- 行整理 ---------- */
+    function currentLines() {
+      let lines = splitLines(editor.value);
+      if (document.querySelector('#text-trim').checked) {
+        lines = lines.map((line) => line.trim());
+      }
+      if (document.querySelector('#text-drop-blank').checked) {
+        lines = lines.filter((line) => line !== '');
+      }
+      return lines;
+    }
+
+    function makeCollator(caseSensitive) {
+      return new Intl.Collator('zh-Hans-CN', {
+        numeric: true,
+        sensitivity: caseSensitive ? 'variant' : 'base',
+      });
+    }
+
+    function dedupe() {
+      const before = currentLines();
+      const seen = new Map();
+      const keepLast = document.querySelector('#text-dedupe-last').checked;
+      const caseSensitive = document.querySelector('#text-sort-case').value === 'sensitive';
+      const keyOf = (line) => (caseSensitive ? line : line.toLowerCase());
+      const result = [];
+      for (const line of before) {
+        const key = keyOf(line);
+        if (keepLast) {
+          seen.set(key, line);
+        } else if (!seen.has(key)) {
+          seen.set(key, line);
+          result.push(line);
+        }
+      }
+      if (keepLast) result.push(...seen.values());
+      const removed = before.length - result.length;
+      pushHistory();
+      editor.value = result.join('\n');
+      refresh();
+      setMessage(
+        document.querySelector('#text-lines-message'),
+        removed > 0 ? `已移除 ${removed} 行重复内容` : '没有发现重复行',
+        removed === 0
+      );
+      return removed;
+    }
+
+    function sortLines() {
+      const before = currentLines();
+      const direction = document.querySelector('#text-sort-dir').value;
+      const caseSensitive = document.querySelector('#text-sort-case').value === 'sensitive';
+      const collator = makeCollator(caseSensitive);
+      const result = [...before].sort((a, b) => (direction === 'desc' ? collator.compare(b, a) : collator.compare(a, b)));
+      pushHistory();
+      editor.value = result.join('\n');
+      refresh();
+      setMessage(
+        document.querySelector('#text-lines-message'),
+        `已按${direction === 'desc' ? '降序' : '升序'}整理 ${before.length} 行`,
+        false
+      );
+    }
+
+    /* ---------- 报告 ---------- */
+    function buildReport() {
+      const stats = computeStats(editor.value);
+      const lines = STAT_DEFS.map((def) => `${def.label}：${formatInt(stats[def.key])}`);
+      const { rows, total } = currentFrequency;
+      const limit = frequencyOptions().limit;
+      const shown = limit > 0 ? rows.slice(0, limit) : rows;
+      lines.push('', `词频（共 ${shown.length} 条）：`);
+      shown.forEach((row, index) => {
+        lines.push(`${index + 1}. ${row.word} — ${row.count} 次（${((row.count / total) * 100).toFixed(1)}%）`);
+      });
+      return lines.join('\n');
+    }
+
+    /* ---------- 事件 ---------- */
+    let debounceId = 0;
+    editor.addEventListener('input', () => {
+      window.clearTimeout(debounceId);
+      debounceId = window.setTimeout(refresh, 120);
+    });
+
+    document.querySelector('#text-copy').addEventListener('click', async () => {
+      if (!editor.value) {
+        setMessage(messageEl, '输入框为空', true);
+        return;
+      }
+      await copyText(editor.value);
+      setMessage(messageEl, '已复制文本', false);
+    });
+
+    document.querySelector('#text-report').addEventListener('click', async () => {
+      await copyText(buildReport());
+      setMessage(messageEl, '已复制统计报告', false);
+    });
+
+    document.querySelector('#text-freq-copy').addEventListener('click', async () => {
+      const { rows } = currentFrequency;
+      if (!rows.length) {
+        setMessage(messageEl, '还没有可复制的词频', true);
+        return;
+      }
+      const limit = frequencyOptions().limit;
+      const text = rows.slice(0, limit || rows.length).map((row) => `${row.word}\t${row.count}`).join('\n');
+      await copyText(text);
+      setMessage(messageEl, '已复制词频', false);
+    });
+
+    undoBtn.addEventListener('click', undo);
+
+    document.querySelector('#text-clear').addEventListener('click', () => {
+      if (!editor.value) return;
+      pushHistory();
+      editor.value = '';
+      refresh();
+      setMessage(messageEl, '已清空（可撤销）', false);
+    });
+
+    document.querySelector('#text-dedupe').addEventListener('click', dedupe);
+    document.querySelector('#text-sort').addEventListener('click', sortLines);
+
+    for (const selector of ['#text-freq-limit', '#text-freq-min', '#text-freq-case', '#text-freq-digits', '#text-freq-stop']) {
+      document.querySelector(selector).addEventListener('input', () => {
+        currentFrequency = computeFrequency(editor.value, frequencyOptions());
+        renderFrequency();
+      });
+    }
+
+    restoreDraft();
+    refresh();
+  </script>
+</body>
+</html>

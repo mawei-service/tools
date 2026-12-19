@@ -7,7 +7,47 @@
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <title>文本对比 · Tools</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/assets/css/style.css?v=5">
+  <link rel="stylesheet" href="/assets/css/style.css?v=7">
+  <style>
+    /* 本页专用：对比模式切换 + 字符级对比的行内标记 */
+    .diff-mode {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-3);
+    }
+
+    .diff-mode-label {
+      color: var(--label-2);
+      font-size: var(--text-caption-1);
+    }
+
+    .diff-mode .segmented {
+      flex: 1 1 240px;
+      max-width: 360px;
+      margin-bottom: 0;
+    }
+
+    .diff-row--mix { background: color-mix(in srgb, var(--label-3) 12%, transparent); }
+    .diff-row--mix .diff-row-marker { color: var(--label-2); }
+
+    .diff-char {
+      padding: 0 1px;
+      border-radius: 3px;
+    }
+
+    .diff-char--del {
+      background: color-mix(in srgb, var(--red) 18%, transparent);
+      color: var(--red-text);
+      text-decoration: line-through;
+      text-decoration-thickness: 1px;
+    }
+
+    .diff-char--add {
+      background: color-mix(in srgb, var(--green) 22%, transparent);
+      color: var(--tile-green);
+    }
+  </style>
 </head>
 <body data-page="diff">
   <a class="skip-link" href="#main">跳到主要内容</a>
@@ -28,6 +68,14 @@
             <button class="diff-action" id="diff-copy-b" type="button">复制 B</button>
             <button class="diff-action" id="diff-export-html" type="button">导出 HTML</button>
             <button class="diff-action" id="diff-export-png" type="button">导出 PNG</button>
+          </div>
+
+          <div class="diff-mode">
+            <span class="diff-mode-label" id="diff-mode-label">对比方式</span>
+            <div class="segmented" id="diff-mode-switch" role="tablist" aria-labelledby="diff-mode-label">
+              <button class="segmented-btn" role="tab" aria-selected="true" data-mode="line" type="button">按行对比</button>
+              <button class="segmented-btn" role="tab" aria-selected="false" data-mode="char" type="button">字符级对比</button>
+            </div>
           </div>
 
           <div class="diff-inputs">
@@ -79,7 +127,7 @@
     </div>
   </div>
   <nav class="tabbar glass" id="site-tabbar" aria-label="底部导航"></nav>
-  <script src="/assets/js/nav.js?v=5" type="module"></script>
+  <script src="/assets/js/nav.js?v=7" type="module"></script>
   <script type="module">
     const inputA = document.querySelector('#diff-a');
     const inputB = document.querySelector('#diff-b');
@@ -91,6 +139,8 @@
 
     let currentOps = [];
     let diffTimer = 0;
+    let diffMode = 'line';
+    const modeButtons = Array.from(document.querySelectorAll('#diff-mode-switch .segmented-btn'));
 
     function setMessage(text, isError = false) {
       message.textContent = text;
@@ -186,14 +236,133 @@
       return ops;
     }
 
+    /* Char diff: same shape as diffLines — trim the shared prefix/suffix,
+       then LCS over code points (Array.from keeps CJK/emoji intact).
+       The DP table is capped so very large inputs stay responsive. */
+    function diffChars(aText, bText) {
+      const a = Array.from(aText);
+      const b = Array.from(bText);
+      const items = [];
+      let start = 0;
+      while (start < a.length && start < b.length && a[start] === b[start]) start++;
+
+      let endA = a.length;
+      let endB = b.length;
+      while (endA > start && endB > start && a[endA - 1] === b[endB - 1]) {
+        endA--;
+        endB--;
+      }
+
+      for (let i = 0; i < start; i++) items.push({ t: 'eq', text: a[i] });
+
+      const midA = a.slice(start, endA);
+      const midB = b.slice(start, endB);
+      if (midA.length * midB.length > 2000000) {
+        for (const char of midA) items.push({ t: 'del', text: char });
+        for (const char of midB) items.push({ t: 'add', text: char });
+      } else {
+        const n = midA.length;
+        const m = midB.length;
+        const dp = [];
+        for (let i = 0; i <= n; i++) dp.push(new Uint32Array(m + 1));
+        for (let i = n - 1; i >= 0; i--) {
+          for (let j = m - 1; j >= 0; j--) {
+            dp[i][j] = midA[i] === midB[j]
+              ? dp[i + 1][j + 1] + 1
+              : Math.max(dp[i + 1][j], dp[i][j + 1]);
+          }
+        }
+
+        let i = 0;
+        let j = 0;
+        while (i < n && j < m) {
+          if (midA[i] === midB[j]) {
+            items.push({ t: 'eq', text: midA[i] });
+            i++;
+            j++;
+          } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+            items.push({ t: 'del', text: midA[i++] });
+          } else {
+            items.push({ t: 'add', text: midB[j++] });
+          }
+        }
+        while (i < n) items.push({ t: 'del', text: midA[i++] });
+        while (j < m) items.push({ t: 'add', text: midB[j++] });
+      }
+
+      for (let k = endA; k < a.length; k++) items.push({ t: 'eq', text: a[k] });
+
+      const rows = charRowsFromRuns(collapseRuns(items));
+
+      // Char offsets (1-based) instead of line numbers: eq advances both,
+      // del only A, add only B.
+      let ia = 0;
+      let ib = 0;
+      for (const row of rows) {
+        row.na = ia + 1;
+        row.nb = ib + 1;
+        for (const part of row.parts) {
+          const size = countCharacters(part.text);
+          if (part.t === 'add') ib += size;
+          else ia += size;
+        }
+        row.line = row.parts.map((part) => part.text).join('');
+      }
+      return rows;
+    }
+
+    function collapseRuns(items) {
+      const runs = [];
+      for (const item of items) {
+        const last = runs[runs.length - 1];
+        if (last && last.t === item.t) last.text += item.text;
+        else runs.push({ t: item.t, text: item.text });
+      }
+      return runs.filter((run) => run.text !== '');
+    }
+
+    /* One row per changed region: a delete run and the add run next to it are
+       merged into a single "mix" row so both render inline. */
+    function charRowsFromRuns(runs) {
+      const rows = [];
+      const makeRow = (t, parts) => {
+        const row = { t, parts, addLen: 0, delLen: 0, len: 0 };
+        for (const part of parts) {
+          // Count code points, not UTF-16 units, so emoji match the
+          // "N 字" shown next to the inputs.
+          const size = countCharacters(part.text);
+          if (part.t === 'add') row.addLen += size;
+          else if (part.t === 'del') row.delLen += size;
+          row.len += size;
+        }
+        return row;
+      };
+
+      for (let i = 0; i < runs.length; i++) {
+        const run = runs[i];
+        const next = runs[i + 1];
+        if (run.t !== 'eq' && next && next.t !== 'eq' && next.t !== run.t) {
+          rows.push(makeRow('mix', [
+            { t: run.t, text: run.text },
+            { t: next.t, text: next.text },
+          ]));
+          i++;
+        } else {
+          rows.push(makeRow(run.t, [{ t: run.t, text: run.text }]));
+        }
+      }
+      return rows;
+    }
+
     function getDiffCounts(ops) {
       let added = 0;
       let removed = 0;
       let same = 0;
       for (const op of ops) {
-        if (op.t === 'add') added++;
-        else if (op.t === 'del') removed++;
-        else same++;
+        if (op.t === 'add') added += op.len ?? 1;
+        else if (op.t === 'del') removed += op.len ?? 1;
+        else if (op.t === 'mix') { added += op.addLen; removed += op.delLen; }
+        else same += op.len ?? 1;
       }
       return { added, removed, same };
     }
@@ -204,9 +373,10 @@
         return;
       }
       const { added, removed, same } = getDiffCounts(currentOps);
+      const unit = unitLabel();
       stats.textContent = added || removed
-        ? `${same} 行相同 · +${added} 行新增 · −${removed} 行删除`
-        : `完全相同 · ${same} 行`;
+        ? `${same} ${unit}相同 · +${added} ${unit}新增 · −${removed} ${unit}删除`
+        : `完全相同 · ${same} ${unit}`;
     }
 
     function render(ops) {
@@ -222,7 +392,7 @@
 
         const marker = document.createElement('span');
         marker.className = 'diff-row-marker';
-        marker.textContent = op.t === 'add' ? '+' : op.t === 'del' ? '−' : '';
+        marker.textContent = markerFor(op.t);
 
         const numA = document.createElement('span');
         numA.className = 'diff-row-num';
@@ -234,7 +404,21 @@
 
         const text = document.createElement('span');
         text.className = 'diff-row-text';
-        text.textContent = op.line;
+        const parts = partsFor(op);
+        if (parts.length === 1 && parts[0].t === op.t) {
+          text.textContent = parts[0].text;
+        } else {
+          for (const part of parts) {
+            if (part.t === 'eq') {
+              text.append(document.createTextNode(part.text));
+            } else {
+              const span = document.createElement('span');
+              span.className = `diff-char diff-char--${part.t}`;
+              span.textContent = part.text;
+              text.append(span);
+            }
+          }
+        }
 
         row.append(marker, numA, numB, text);
         frag.append(row);
@@ -255,7 +439,7 @@
         return;
       }
 
-      render(diffLines(a, b));
+      render(diffMode === 'char' ? diffChars(a, b) : diffLines(a, b));
       setMessage('');
     }
 
@@ -274,6 +458,34 @@
         .replace(/'/g, '&#39;');
     }
 
+    function unitLabel() {
+      return diffMode === 'char' ? '字' : '行';
+    }
+
+    function modeSuffix() {
+      return diffMode === 'char' ? ' · 字符级' : '';
+    }
+
+    function markerFor(t) {
+      if (t === 'add') return '+';
+      if (t === 'del') return '−';
+      if (t === 'mix') return '±';
+      return '';
+    }
+
+    /* Line rows carry a single `line` string; char rows carry `parts`. */
+    function partsFor(op) {
+      return op.parts ?? [{ t: op.t, text: op.line }];
+    }
+
+    function partsHtml(op) {
+      return partsFor(op)
+        .map((part) => (part.t === 'eq'
+          ? escapeHtml(part.text)
+          : `<span class="c-${part.t}">${escapeHtml(part.text)}</span>`))
+        .join('');
+    }
+
     function downloadBlob(blob, filename) {
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -289,7 +501,7 @@
       const now = new Date();
       const pad = (n) => String(n).padStart(2, '0');
       const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
-      return `文本对比-${stamp}.${ext}`;
+      return `文本对比${diffMode === 'char' ? '-字符级' : ''}-${stamp}.${ext}`;
     }
 
     async function copyText(text) {
@@ -313,16 +525,17 @@
         setMessage('还没有可导出的对比结果。', true);
         return;
       }
+      const unit = unitLabel();
       const { added, removed, same } = getDiffCounts(currentOps);
       const summary = added || removed
-        ? `${same} 行相同 · +${added} 行新增 · −${removed} 行删除`
-        : `完全相同 · ${same} 行`;
+        ? `${same} ${unit}相同 · +${added} ${unit}新增 · −${removed} ${unit}删除`
+        : `完全相同 · ${same} ${unit}`;
       const rows = currentOps.map((op) => `
         <tr class="${op.t}">
-          <td class="marker">${op.t === 'add' ? '+' : op.t === 'del' ? '−' : ''}</td>
+          <td class="marker">${escapeHtml(markerFor(op.t))}</td>
           <td class="num">${op.na ?? ''}</td>
           <td class="num">${op.nb ?? ''}</td>
-          <td class="text">${escapeHtml(op.line) || '&nbsp;'}</td>
+          <td class="text">${partsHtml(op) || '&nbsp;'}</td>
         </tr>`).join('');
 
       const html = `<!doctype html>
@@ -330,7 +543,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>文本对比结果</title>
+<title>文本对比结果${modeSuffix()}</title>
 <style>
   :root { color-scheme: light; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
   body { margin: 0; background: #f2f2f7; color: #1d1d1f; }
@@ -348,12 +561,16 @@
   .del .marker { color: #d70015; }
   .add { background: #eefaf1; }
   .add .marker { color: #1a7f37; }
+  .mix { background: #f4f4f6; }
+  .mix .marker { color: #6e6e73; }
+  .c-del { padding: 0 1px; border-radius: 3px; background: #ffe2e2; color: #b3000f; text-decoration: line-through; }
+  .c-add { padding: 0 1px; border-radius: 3px; background: #dcf5e4; color: #146c2e; }
   @media print { body { background: #fff; } main { padding: 0; } .sheet { border-radius: 0; } }
 </style>
 </head>
 <body>
 <main>
-  <h1>文本对比结果</h1>
+  <h1>文本对比结果${modeSuffix()}</h1>
   <p class="summary">${escapeHtml(summary)}</p>
   <div class="sheet"><table><tbody>${rows}
   </tbody></table></div>
@@ -390,24 +607,35 @@
       const ctx = canvas.getContext('2d');
       ctx.font = monoFont;
 
-      const wrapText = (value) => {
-        const chars = Array.from(value.replace(/\t/g, '    ') || ' ');
-        const lines = [];
-        let current = '';
-        for (const char of chars) {
-          if (current && ctx.measureText(current + char).width > textMaxWidth) {
-            lines.push(current);
-            current = char;
-          } else {
-            current += char;
+      /* Wraps code points while keeping eq/add/del runs, so char-level
+         highlights survive the wrap in the exported image. */
+      const wrapParts = (parts) => {
+        const lines = [[]];
+        let run = null;
+        let runWidth = 0;
+        for (const part of parts) {
+          for (const char of Array.from(part.text.replace(/\t/g, '    '))) {
+            const charWidth = ctx.measureText(char).width;
+            if (runWidth && runWidth + charWidth > textMaxWidth) {
+              lines.push([]);
+              run = null;
+              runWidth = 0;
+            }
+            if (!run || run.t !== part.t) {
+              run = { t: part.t, text: '' };
+              lines[lines.length - 1].push(run);
+            }
+            run.text += char;
+            runWidth += charWidth;
           }
         }
-        if (current || !lines.length) lines.push(current);
+        const lastLine = lines[lines.length - 1];
+        if (!lastLine.length) lastLine.push({ t: 'eq', text: ' ' });
         return lines;
       };
 
       const measured = currentOps.map((op) => {
-        const lines = wrapText(op.line);
+        const lines = wrapParts(partsFor(op));
         return { op, lines, height: lines.length * lineHeight + rowPadding * 2 };
       });
       const contentHeight = measured.reduce((sum, row) => sum + row.height, 0);
@@ -423,32 +651,42 @@
 
       ctx.fillStyle = '#1d1d1f';
       ctx.font = '600 20px -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif';
-      ctx.fillText('文本对比结果', padX, 20);
+      ctx.fillText(`文本对比结果${modeSuffix()}`, padX, 20);
       ctx.font = '13px -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif';
       ctx.fillStyle = '#6e6e73';
       ctx.fillText(stats.textContent, padX, 48);
+
+      const colorFor = (t) => (t === 'add' ? '#1a7f37' : t === 'del' ? '#d70015' : '#1d1d1f');
 
       let y = headerHeight;
       for (const { op, lines, height: rowHeight } of measured) {
         if (op.t === 'add') ctx.fillStyle = '#eefaf1';
         else if (op.t === 'del') ctx.fillStyle = '#fff1f1';
+        else if (op.t === 'mix') ctx.fillStyle = '#f4f4f6';
         else ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, y, width, rowHeight);
 
         const textY = y + rowPadding;
         ctx.fillStyle = '#8e8e93';
-        if (op.na !== '') ctx.fillText(String(op.na), padX + markerWidth + numWidth - ctx.measureText(String(op.na)).width, textY);
-        if (op.nb !== '') ctx.fillText(String(op.nb), padX + markerWidth + numWidth * 2 - ctx.measureText(String(op.nb)).width, textY);
+        if (op.na !== '' && op.na != null) ctx.fillText(String(op.na), padX + markerWidth + numWidth - ctx.measureText(String(op.na)).width, textY);
+        if (op.nb !== '' && op.nb != null) ctx.fillText(String(op.nb), padX + markerWidth + numWidth * 2 - ctx.measureText(String(op.nb)).width, textY);
 
         if (op.t !== 'eq') {
-          ctx.fillStyle = op.t === 'add' ? '#1a7f37' : '#d70015';
+          const marker = markerFor(op.t);
+          ctx.fillStyle = op.t === 'add' ? '#1a7f37' : op.t === 'del' ? '#d70015' : '#6e6e73';
           ctx.font = `700 ${monoFont}`;
-          ctx.fillText(op.t === 'add' ? '+' : '−', padX + markerWidth / 2 - ctx.measureText(op.t === 'add' ? '+' : '−').width / 2, textY);
+          ctx.fillText(marker, padX + markerWidth / 2 - ctx.measureText(marker).width / 2, textY);
           ctx.font = monoFont;
         }
 
-        ctx.fillStyle = '#1d1d1f';
-        lines.forEach((line, index) => ctx.fillText(line, textX, textY + index * lineHeight));
+        lines.forEach((runs, index) => {
+          let x = textX;
+          for (const item of runs) {
+            ctx.fillStyle = colorFor(item.t);
+            ctx.fillText(item.text, x, textY + index * lineHeight);
+            x += ctx.measureText(item.text).width;
+          }
+        });
         y += rowHeight;
       }
 
@@ -496,6 +734,28 @@
 
     document.querySelector('#diff-export-html').addEventListener('click', exportHtml);
     document.querySelector('#diff-export-png').addEventListener('click', exportPng);
+
+    modeButtons.forEach((button) => {
+      button.addEventListener('click', () => {
+        const mode = button.dataset.mode;
+        if (mode === diffMode) return;
+        diffMode = mode;
+        modeButtons.forEach((item) => item.setAttribute('aria-selected', String(item === button)));
+        runDiff();
+      });
+    });
+
+    document.querySelector('#diff-mode-switch').addEventListener('keydown', (event) => {
+      const backwards = event.key === 'ArrowLeft' || event.key === 'ArrowUp';
+      const forwards = event.key === 'ArrowRight' || event.key === 'ArrowDown';
+      if (!backwards && !forwards) return;
+      event.preventDefault();
+      const index = modeButtons.findIndex((item) => item.getAttribute('aria-selected') === 'true');
+      const step = backwards ? -1 : 1;
+      const next = modeButtons[(index + step + modeButtons.length) % modeButtons.length];
+      next.focus();
+      next.click();
+    });
 
     updateInputMeta();
   </script>

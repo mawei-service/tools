@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <title>Base64 编解码 · Tools</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/assets/css/style.css?v=5">
+  <link rel="stylesheet" href="/assets/css/style.css?v=7">
 </head>
 <body data-page="base64">
   <a class="skip-link" href="#main">跳到主要内容</a>
@@ -19,7 +19,7 @@
         <h1 class="toolbar-title">Base64 编解码</h1>
       </header>
       <main class="screen" id="main">
-        <p class="page-intro">支持中英文文本的 Base64 编码与解码。</p>
+        <p class="page-intro">文本与文件的 Base64 编码、解码。</p>
         <section class="card panel" aria-label="Base64 工具">
           <div>
             <label class="field-label" for="base64-input">输入</label>
@@ -36,6 +36,23 @@
           </div>
           <p class="message" id="base64-message" role="status"></p>
         </section>
+
+        <section class="card panel" aria-label="文件处理">
+          <div class="tool-actions">
+            <label class="btn btn--tinted" for="file-input">选择文件</label>
+            <input id="file-input" type="file" hidden>
+            <span class="file-info" id="file-info">未选择文件</span>
+          </div>
+          <div class="tool-actions">
+            <button class="btn btn--prominent" id="file-encode" type="button" disabled>文件 → Base64</button>
+            <button class="btn btn--tinted" id="file-download" type="button">Base64 → 文件</button>
+          </div>
+          <div>
+            <label class="field-label" for="file-name">下载文件名</label>
+            <input id="file-name" class="field" type="text" placeholder="download.bin" spellcheck="false">
+          </div>
+          <p class="message" id="file-message" role="status"></p>
+        </section>
       </main>
       <footer class="site-footer">
         <span>Tools</span><span aria-hidden="true">·</span><span>纯前端 · 无追踪</span>
@@ -43,7 +60,7 @@
     </div>
   </div>
   <nav class="tabbar glass" id="site-tabbar" aria-label="底部导航"></nav>
-  <script src="/assets/js/nav.js?v=5" type="module"></script>
+  <script src="/assets/js/nav.js?v=7" type="module"></script>
   <script type="module">
     const input = document.querySelector('#base64-input');
     const output = document.querySelector('#base64-output');
@@ -61,8 +78,17 @@
 
     function encode() {
       const bytes = new TextEncoder().encode(input.value);
-      output.textContent = btoa(String.fromCharCode(...bytes));
+      output.textContent = bytesToBase64(bytes);
       setOk();
+    }
+
+    function bytesToBase64(bytes) {
+      let binary = '';
+      const CHUNK = 0x8000;
+      for (let i = 0; i < bytes.length; i += CHUNK) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
+      }
+      return btoa(binary);
     }
 
     function decode() {
@@ -82,6 +108,82 @@
       if (!output.textContent) return;
       await navigator.clipboard.writeText(output.textContent);
       setOk('已复制');
+    });
+
+    /* ---------- 文件 <-> Base64 ---------- */
+    const fileInput = document.querySelector('#file-input');
+    const fileInfo = document.querySelector('#file-info');
+    const fileMessage = document.querySelector('#file-message');
+    const fileNameInput = document.querySelector('#file-name');
+    const fileEncodeBtn = document.querySelector('#file-encode');
+    const fileDownloadBtn = document.querySelector('#file-download');
+
+    let selectedFile = null;
+
+    function formatSize(bytes) {
+      if (bytes < 1024) return `${bytes} B`;
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+      return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+    }
+
+    function fileMsg(text, isError = false) {
+      fileMessage.textContent = text;
+      fileMessage.classList.toggle('message--error', isError);
+    }
+
+    fileInput.addEventListener('change', () => {
+      selectedFile = fileInput.files[0] || null;
+      fileInfo.textContent = selectedFile
+        ? `${selectedFile.name} · ${formatSize(selectedFile.size)}`
+        : '未选择文件';
+      fileEncodeBtn.disabled = !selectedFile;
+      fileMsg('');
+    });
+
+    fileEncodeBtn.addEventListener('click', async () => {
+      if (!selectedFile) return;
+      fileMsg('编码中…');
+      try {
+        const bytes = new Uint8Array(await selectedFile.arrayBuffer());
+        output.textContent = bytesToBase64(bytes);
+        fileNameInput.value = selectedFile.name;
+        fileMsg(`已编码 ${selectedFile.name}（${formatSize(bytes.length)}），可点「复制结果」`);
+      } catch {
+        fileMsg('读取文件失败', true);
+      }
+    });
+
+    fileDownloadBtn.addEventListener('click', () => {
+      const raw = input.value.trim() || output.textContent.trim();
+      if (!raw) {
+        fileMsg('先输入 Base64，或先编码一个文件', true);
+        return;
+      }
+      let payload = raw;
+      let mime = selectedFile ? selectedFile.type : '';
+      if (/^data:/i.test(raw)) {
+        const comma = raw.indexOf(',');
+        if (comma > -1) {
+          const meta = raw.slice(5, comma);
+          if (/;base64/i.test(meta)) mime = meta.split(';')[0];
+          payload = raw.slice(comma + 1);
+        }
+      }
+      try {
+        const bytes = Uint8Array.from(atob(payload.replace(/\s+/g, '')), (c) => c.charCodeAt(0));
+        const name = fileNameInput.value.trim()
+          || (selectedFile ? selectedFile.name : '')
+          || 'download.bin';
+        const url = URL.createObjectURL(new Blob([bytes], { type: mime || 'application/octet-stream' }));
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = name;
+        a.click();
+        URL.revokeObjectURL(url);
+        fileMsg(`已下载 ${name}（${formatSize(bytes.length)}）`);
+      } catch {
+        fileMsg('Base64 格式无效', true);
+      }
     });
   </script>
 </body>

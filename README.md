@@ -8,11 +8,16 @@
 | --- | --- | --- |
 | JSON 工具 | `/tools/json/` | 格式化、压缩、复制 |
 | Base64 | `/tools/base64/` | 编码 / 解码（支持中文，UTF-8） |
-| 时间戳 | `/tools/timestamp/` | 当前时间戳实时显示，时间戳 ↔ 日期互转 |
-| Cron 表达式 | `/tools/cron/` | 校验 / 解读 Cron，计算未来执行时间 |
+| 时间戳 | `/tools/timestamp/` | 多时区转换、时间差计算、日期加减与时间戳互转 |
+| Cron 表达式 | `/tools/cron/` | 可视化选择分 / 时 / 日 / 月 / 周，校验并计算未来执行时间 |
 | 随机字符串 | `/tools/random/` | 指定长度生成随机串，可配置大小写 / 数字 / 特殊字符 |
 | 抖音视频下载 | `/tools/douyin/` | 粘贴抖音分享链接，解析并下载无水印视频 |
-| 文本对比 | `/tools/diff/` | 按行对比两段文本，标色显示新增 / 删除 |
+| 文本对比 | `/tools/diff/` | 行级与字符级对比，标色显示新增 / 删除 |
+| 代码美化 | `/tools/format/` | 格式化 JSON、JS/TS、CSS、HTML、XML、SQL 与 YAML |
+| 文本分析 | `/tools/text/` | 字符 / 中文 / 行数统计、词频、去重与排序 |
+| 二维码工具 | `/tools/qr/` | 生成带 Logo 二维码，或上传图片解析内容 |
+| Markdown 预览 | `/tools/markdown/` | 实时渲染 Markdown，导出 HTML |
+| 计算器与单位换算 | `/tools/calc/` | 基础计算、长度 / 重量 / 温度 / 字节与汇率换算 |
 
 ## 项目结构
 
