@@ -106,6 +106,13 @@ const tools = [
     tint: 'tint-red',
     href: '/tools/gm/',
   },
+  {
+    title: 'IP 与 DNS 查询',
+    description: '查询当前访问者的出口 IP、地理位置及 DNS 解析记录。',
+    icon: 'globe',
+    tint: 'tint-teal',
+    href: '/tools/ip/',
+  },
 ];
 
 const grid = document.querySelector('#tool-grid');

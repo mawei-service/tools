@@ -1328,6 +1328,99 @@ select.field {
     --separator: rgba(84, 84, 88, 0.85);
   }
 }
+
+/* ---------- IP & DNS page ---------- */
+.ip-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.ip-value {
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-title-2);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  word-break: break-all;
+}
+
+.ip-badge {
+  flex-shrink: 0;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--fill-2);
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+  font-weight: 600;
+}
+
+.kv {
+  background: var(--bg-cell);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.kv-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+
+.kv-row + .kv-row { border-top: 0.5px solid var(--separator); }
+
+.kv-key {
+  flex: 0 0 6.5em;
+  font-size: var(--text-footnote);
+  color: var(--label-2);
+}
+
+.kv-val {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-subhead);
+  word-break: break-all;
+}
+
+.kv-val--mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-footnote);
+}
+
+.dns-records {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.dns-group { display: grid; gap: var(--space-2); }
+
+.dns-group-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-footnote);
+  color: var(--label-2);
+}
+
+.dns-values { display: grid; gap: var(--space-2); }
+
+.dns-value {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--fill-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-footnote);
+  line-height: 1.5;
+  word-break: break-all;
+}
+
+.dns-empty {
+  padding: var(--space-2) var(--space-3);
+  color: var(--label-3);
+  font-size: var(--text-footnote);
+}
 @media (prefers-contrast: more) {
   :root[data-theme="dark"] {
     --label-2: rgba(235, 235, 245, 0.8);

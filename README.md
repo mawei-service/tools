@@ -18,6 +18,7 @@
 | 二维码工具 | `/tools/qr/` | 生成带 Logo 二维码，或上传图片解析内容 |
 | Markdown 预览 | `/tools/markdown/` | 实时渲染 Markdown，导出 HTML |
 | 计算器与单位换算 | `/tools/calc/` | 基础计算、长度 / 重量 / 温度 / 字节与汇率换算 |
+| IP 与 DNS 查询 | `/tools/ip/` | 访问者出口 IP、地理位置与域名 DNS 解析记录 |
 
 ## 项目结构
 
@@ -36,7 +37,9 @@
 │           ├── app.js       # 首页工具列表 + 搜索 + 置顶收藏
 │           └── douyin.js    # 抖音分享链接解析 / 下载逻辑
 ├── functions/
-│   └── api/douyin.js        # Cloudflare Pages Function：解析抖音分享页
+│   └── api/
+│       ├── douyin.js        # Cloudflare Pages Function：解析抖音分享页
+│       └── ip.js            # Cloudflare Pages Function：出口 IP / 地理位置 / DNS 记录
 └── README.md
 ```
 

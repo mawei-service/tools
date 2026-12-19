@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <title>IP 与 DNS 查询 · Tools</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/style.css?v=8">
+</head>
+<body data-page="ip">
+  <a class="skip-link" href="#main">跳到主要内容</a>
+  <div class="split">
+    <aside class="sidebar glass" id="site-sidebar" aria-label="侧边导航"></aside>
+    <div class="content-col">
+      <header class="toolbar glass">
+        <a class="toolbar-brand" href="/" aria-label="Tools 首页"><span class="brand-mark" aria-hidden="true">T</span><span>Tools</span></a>
+        <h1 class="toolbar-title">IP 与 DNS 查询</h1>
+      </header>
+      <main class="screen" id="main">
+        <p class="page-intro">查询当前访问者的出口 IP 与地理位置，并解析指定域名的 DNS 记录。</p>
+
+        <section class="card panel" aria-labelledby="ip-visitor-title">
+          <h2 class="panel-heading" id="ip-visitor-title">访问者信息</h2>
+          <div class="ip-line">
+            <span class="ip-value" id="ip-value">查询中…</span>
+            <span class="ip-badge" id="ip-badge" hidden></span>
+            <button class="btn btn--plain" id="ip-copy" type="button" hidden>复制</button>
+          </div>
+          <div class="kv" aria-label="地理位置与网络信息">
+            <div class="kv-row"><span class="kv-key">国家 / 地区</span><span class="kv-val" id="kv-country">—</span></div>
+            <div class="kv-row"><span class="kv-key">省份 / 州</span><span class="kv-val" id="kv-region">—</span></div>
+            <div class="kv-row"><span class="kv-key">城市</span><span class="kv-val" id="kv-city">—</span></div>
+            <div class="kv-row"><span class="kv-key">ISP</span><span class="kv-val" id="kv-isp">—</span></div>
+            <div class="kv-row"><span class="kv-key">ASN</span><span class="kv-val kv-val--mono" id="kv-asn">—</span></div>
+            <div class="kv-row"><span class="kv-key">时区</span><span class="kv-val" id="kv-tz">—</span></div>
+            <div class="kv-row"><span class="kv-key">坐标</span><span class="kv-val kv-val--mono" id="kv-coord">—</span></div>
+          </div>
+          <p class="message" id="ip-message" role="status"></p>
+        </section>
+
+        <section class="card panel" aria-labelledby="ip-dns-title">
+          <h2 class="panel-heading" id="ip-dns-title">DNS 解析记录</h2>
+          <p class="panel-desc">通过 Cloudflare 1.1.1.1（DNS over HTTPS）解析，默认查询当前站点域名。</p>
+          <div class="field-inline">
+            <div>
+              <label class="field-label" for="dns-domain">域名</label>
+              <input id="dns-domain" class="field field--mono" type="text" autocomplete="off" spellcheck="false" placeholder="例如：example.com">
+            </div>
+            <button class="btn btn--prominent" id="dns-query" type="button">查询</button>
+          </div>
+          <div class="dns-records" id="dns-records" hidden></div>
+          <p class="message" id="dns-message" role="status"></p>
+        </section>
+      </main>
+      <footer class="site-footer">
+        <span>Tools</span><span aria-hidden="true">·</span><span>纯前端 · 无追踪</span>
+      </footer>
+    </div>
+  </div>
+  <nav class="tabbar glass" id="site-tabbar" aria-label="底部导航"></nav>
+  <script src="/assets/js/nav.js?v=8" type="module"></script>
+  <script type="module">
+    const ipValue = document.querySelector('#ip-value');
+    const ipBadge = document.querySelector('#ip-badge');
+    const ipCopy = document.querySelector('#ip-copy');
+    const ipMessage = document.querySelector('#ip-message');
+    const kv = {
+      country: document.querySelector('#kv-country'),
+      region: document.querySelector('#kv-region'),
+      city: document.querySelector('#kv-city'),
+      isp: document.querySelector('#kv-isp'),
+      asn: document.querySelector('#kv-asn'),
+      tz: document.querySelector('#kv-tz'),
+      coord: document.querySelector('#kv-coord'),
+    };
+    const dnsDomain = document.querySelector('#dns-domain');
+    const dnsQuery = document.querySelector('#dns-query');
+    const dnsRecords = document.querySelector('#dns-records');
+    const dnsMessage = document.querySelector('#dns-message');
+
+    const TYPE_DESC = {
+      A: 'IPv4 地址',
+      AAAA: 'IPv6 地址',
+      CNAME: '别名记录',
+      MX: '邮件交换记录',
+      NS: '名称服务器',
+      TXT: '文本记录',
+    };
+
+    function setMessage(el, text, isError = false) {
+      el.textContent = text;
+      el.classList.toggle('message--error', isError);
+    }
+
+    function setText(el, text) {
+      el.textContent = text && String(text).trim() ? String(text) : '—';
+    }
+
+    function defaultDomain() {
+      const host = location.hostname;
+      const isLocal =
+        !host ||
+        host === 'localhost' ||
+        host === '::1' ||
+        /^\d{1,3}(\.\d{1,3}){3}$/.test(host);
+      return isLocal ? 'tools-4hs.pages.dev' : host;
+    }
+
+    function renderVisitor(data) {
+      const ip = (data.ip || '').trim();
+      ipValue.textContent = ip || '未知';
+      if (ip) {
+        ipBadge.hidden = false;
+        ipBadge.textContent = ip.includes(':') ? 'IPv6' : 'IPv4';
+        ipCopy.hidden = false;
+      } else {
+        ipBadge.hidden = true;
+        ipCopy.hidden = true;
+      }
+
+      const geo = data.geo || {};
+      const country = geo.country
+        ? geo.countryCode ? `${geo.country}（${geo.countryCode}）` : geo.country
+        : geo.countryCode || '';
+      setText(kv.country, country);
+      setText(kv.region, geo.region);
+      setText(kv.city, geo.city);
+      setText(kv.isp, geo.isp || geo.org);
+      setText(kv.asn, geo.asn);
+      setText(kv.tz, geo.timezone);
+      setText(kv.coord, typeof geo.lat === 'number' && typeof geo.lon === 'number'
+        ? `${geo.lat}, ${geo.lon}`
+        : '');
+
+      if (!data.geo) {
+        setMessage(ipMessage, '未获取到地理位置信息，仅显示出口 IP。', true);
+      } else if (!ip) {
+        setMessage(ipMessage, '未获取到出口 IP。', true);
+      } else {
+        setMessage(ipMessage, '');
+      }
+    }
+
+    function renderDns(data) {
+      const domain = data.domain || '';
+      const entries = Array.isArray(data.dns) ? data.dns : [];
+      dnsRecords.replaceChildren();
+
+      let recordKinds = 0;
+      for (const entry of entries) {
+        const group = document.createElement('div');
+        group.className = 'dns-group';
+
+        const head = document.createElement('div');
+        head.className = 'dns-group-head';
+        const chip = document.createElement('span');
+        chip.className = 'ip-badge';
+        chip.textContent = entry.type;
+        head.append(chip);
+        head.append(document.createTextNode(TYPE_DESC[entry.type] || ''));
+        group.append(head);
+
+        const values = document.createElement('div');
+        values.className = 'dns-values';
+        const list = Array.isArray(entry.values) ? entry.values : [];
+        if (list.length) {
+          recordKinds += 1;
+          for (const value of list) {
+            const row = document.createElement('div');
+            row.className = 'dns-value';
+            row.textContent = value;
+            values.append(row);
+          }
+        } else {
+          const empty = document.createElement('div');
+          empty.className = 'dns-empty';
+          empty.textContent = '无记录';
+          values.append(empty);
+        }
+        group.append(values);
+        dnsRecords.append(group);
+      }
+      dnsRecords.hidden = recordKinds === 0;
+
+      if (!entries.length) {
+        setMessage(dnsMessage, '没有返回解析结果。', true);
+      } else if (entries.every((entry) => entry.status === 3)) {
+        setMessage(dnsMessage, `域名 ${domain} 不存在（NXDOMAIN）。`, true);
+      } else if (recordKinds) {
+        setMessage(dnsMessage, `已解析 ${domain}：${recordKinds} 类记录。`);
+      } else {
+        setMessage(dnsMessage, `域名 ${domain} 存在，但暂无以上类型的解析记录。`);
+      }
+    }
+
+    async function load(domain) {
+      dnsQuery.disabled = true;
+      setMessage(dnsMessage, '查询中…');
+      dnsRecords.hidden = true;
+      try {
+        const qs = domain ? `?domain=${encodeURIComponent(domain)}` : '';
+        const res = await fetch(`/api/ip${qs}`);
+        if (!res.ok) throw new Error(`接口返回 ${res.status}`);
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || '查询失败');
+        renderVisitor(data);
+        renderDns(data);
+      } catch (err) {
+        setMessage(dnsMessage, err.message || '查询失败，请稍后重试。', true);
+        ipValue.textContent = '查询失败';
+      } finally {
+        dnsQuery.disabled = false;
+      }
+    }
+
+    ipCopy.addEventListener('click', async () => {
+      const text = ipValue.textContent.trim();
+      if (!text || text === '未知' || text === '查询失败') return;
+      try {
+        await navigator.clipboard.writeText(text);
+        setMessage(ipMessage, '已复制出口 IP。');
+      } catch {
+        setMessage(ipMessage, '复制失败。', true);
+      }
+    });
+
+    dnsQuery.addEventListener('click', () => load(dnsDomain.value.trim()));
+    dnsDomain.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        load(dnsDomain.value.trim());
+      }
+    });
+
+    const initialDomain = defaultDomain();
+    dnsDomain.value = initialDomain;
+    dnsDomain.placeholder = initialDomain;
+    load(initialDomain);
+  </script>
+</body>
+</html>
