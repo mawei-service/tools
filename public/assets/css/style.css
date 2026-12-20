@@ -1470,3 +1470,123 @@ select.field {
     --separator: rgba(84, 84, 88, 0.85);
   }
 }
+
+/* ---------- XML tool ---------- */
+.xml-editor-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.xml-editor {
+  display: grid;
+  grid-template-rows: auto minmax(320px, 1fr) auto;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.xml-pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 32px;
+}
+
+.xml-pane-title {
+  font-size: var(--text-subhead);
+  font-weight: 500;
+  color: var(--label-2);
+}
+
+.xml-mini-btn {
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--fill-2);
+  color: var(--accent-text);
+  font: 500 var(--text-footnote) / 1 var(--font);
+  cursor: pointer;
+  transition: transform var(--dur-fast) ease-out, opacity var(--dur-fast) ease-out;
+}
+
+.xml-mini-btn:active {
+  transform: scale(0.97);
+  opacity: 0.85;
+}
+
+.xml-mini-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.xml-mode {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--fill-2);
+}
+
+.xml-mode button {
+  min-height: 28px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--label-2);
+  font: 500 var(--text-footnote) / 1 var(--font);
+  cursor: pointer;
+  transition: background var(--dur-fast) ease-out, color var(--dur-fast) ease-out;
+}
+
+.xml-mode button.is-active {
+  background: var(--bg-cell);
+  color: var(--label);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+#xml-input {
+  min-height: 360px;
+  resize: vertical;
+}
+
+#xml-output {
+  min-height: 360px;
+  max-height: 560px;
+}
+
+.xml-hint,
+.xml-empty {
+  font-size: var(--text-footnote);
+  line-height: 1.45;
+  color: var(--label-3);
+}
+
+.xml-hint {
+  margin: 0;
+}
+
+.xml-empty {
+  font-family: var(--font);
+}
+
+.xml-pane-foot {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (max-width: 899.98px) {
+  .xml-editor-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .xml-editor {
+    grid-template-rows: auto minmax(220px, 1fr) auto;
+  }
+
+  #xml-input,
+  #xml-output {
+    min-height: 260px;
+  }
+}

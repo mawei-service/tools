@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <title>XML 格式化 · Tools</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/assets/css/style.css?v=11">
+  <link rel="stylesheet" href="/assets/css/style.css?v=12">
 </head>
 <body data-page="xml">
   <a class="skip-link" href="#main">跳到主要内容</a>
@@ -21,23 +21,37 @@
         <h1 class="toolbar-title">XML 格式化</h1>
       </header>
       <main class="screen" id="main">
-        <p class="page-intro">粘贴 XML，进行格式化、校验或压缩。全部在浏览器里完成。</p>
-        <section class="card panel" aria-label="XML 工具">
-          <div>
-            <label class="field-label" for="xml-input">输入</label>
-            <textarea id="xml-input" class="field field--mono" spellcheck="false" placeholder="&lt;note id=&quot;1&quot;&gt;&lt;title&gt;Hello&lt;/title&gt;&lt;/note&gt;"></textarea>
+        <p class="page-intro">粘贴 XML 后自动整理，无需点按钮。随时可以切换压缩模式。</p>
+        <section class="card panel xml-tool" aria-label="XML 工具">
+          <div class="xml-editor-grid">
+            <div class="xml-editor">
+              <div class="xml-pane-head">
+                <label class="xml-pane-title" for="xml-input">输入</label>
+                <button class="xml-mini-btn" id="xml-clear" type="button" disabled>清空</button>
+              </div>
+              <textarea
+                id="xml-input"
+                class="field field--mono"
+                spellcheck="false"
+                placeholder="&lt;note id=&quot;1&quot;&gt;&lt;title&gt;Hello&lt;/title&gt;&lt;/note&gt;"></textarea>
+              <p class="xml-hint">粘贴后自动格式化，内容会保存在本机。</p>
+            </div>
+
+            <div class="xml-editor">
+              <div class="xml-pane-head">
+                <span class="xml-pane-title" id="xml-output-label">输出</span>
+                <div class="xml-mode" role="group" aria-label="输出方式">
+                  <button class="is-active" id="xml-mode-format" type="button" aria-pressed="true">美化</button>
+                  <button id="xml-mode-compress" type="button" aria-pressed="false">压缩</button>
+                </div>
+              </div>
+              <pre class="code-output" id="xml-output" aria-labelledby="xml-output-label" tabindex="0"></pre>
+              <div class="xml-pane-foot">
+                <button class="btn btn--prominent" id="xml-copy" type="button" disabled>复制结果</button>
+              </div>
+            </div>
           </div>
-          <div class="tool-actions">
-            <button class="btn btn--prominent" id="format" type="button">格式化</button>
-            <button class="btn btn--tinted" id="validate" type="button">校验</button>
-            <button class="btn btn--plain" id="compress" type="button">压缩</button>
-            <button class="btn btn--plain" id="copy" type="button">复制结果</button>
-          </div>
-          <div>
-            <label class="field-label" for="xml-output">输出</label>
-            <pre class="code-output" id="xml-output" aria-label="XML 输出"></pre>
-          </div>
-          <p class="message" id="xml-message" role="status"></p>
+          <p class="message" id="xml-message" role="status" aria-live="polite">等待输入。</p>
         </section>
       </main>
       <footer class="site-footer">
@@ -51,10 +65,43 @@
     const input = document.querySelector('#xml-input');
     const output = document.querySelector('#xml-output');
     const message = document.querySelector('#xml-message');
+    const clearButton = document.querySelector('#xml-clear');
+    const copyButton = document.querySelector('#xml-copy');
+    const formatButton = document.querySelector('#xml-mode-format');
+    const compressButton = document.querySelector('#xml-mode-compress');
+    const STORAGE_KEY = 'tools:xml-input';
+
+    let mode = 'format';
+    let timer = 0;
 
     function setMessage(text, isError = false) {
       message.textContent = text;
       message.classList.toggle('message--error', isError);
+    }
+
+    function setEmptyOutput() {
+      output.textContent = '';
+      const hint = document.createElement('span');
+      hint.className = 'xml-empty';
+      hint.textContent = '粘贴 XML 后，结果会出现在这里。';
+      output.appendChild(hint);
+      copyButton.disabled = true;
+    }
+
+    function readSavedInput() {
+      try {
+        return localStorage.getItem(STORAGE_KEY) || '';
+      } catch {
+        return '';
+      }
+    }
+
+    function saveInput(value) {
+      try {
+        localStorage.setItem(STORAGE_KEY, value);
+      } catch {
+        /* 隐私模式或空间不足时，忽略持久化失败。 */
+      }
     }
 
     function escapeText(value) {
@@ -67,8 +114,8 @@
 
     function parseParserError(raw) {
       const text = raw.replace(/^This page contains the following errors:\s*/i, '').trim();
-      const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
-      const errorLine = lines.find((l) => /^error on line \d+ at column \d+:/i.test(l)) || lines[0] || text;
+      const lines = text.split('\n').map((line) => line.trim()).filter(Boolean);
+      const errorLine = lines.find((line) => /^error on line \d+ at column \d+:/i.test(line)) || lines[0] || text;
       const match = errorLine.match(/^error on line (\d+) at column (\d+):\s*([\s\S]*)$/i);
       if (!match) return { message: errorLine.slice(0, 200), line: 0, column: 0 };
       const detail = match[3]
@@ -158,17 +205,17 @@
           const attrs = Array.from(node.attributes, (a) => ` ${a.name}="${escapeAttr(a.value)}"`).join('');
           const open = `${pad}<${node.nodeName}${attrs}`;
           const kids = Array.from(node.childNodes)
-            .filter((k) => !(k.nodeType === 3 && !k.nodeValue.trim()))
-            .map((k) => serializeNode(k, depth + 1, indent, compress))
+            .filter((kid) => !(kid.nodeType === 3 && !kid.nodeValue.trim()))
+            .map((kid) => serializeNode(kid, depth + 1, indent, compress))
             .filter(Boolean);
           if (!kids.length) return `${open}/>`;
           const allText = Array.from(node.childNodes)
-            .filter((k) => !(k.nodeType === 3 && !k.nodeValue.trim()))
-            .every((k) => k.nodeType === 3);
+            .filter((kid) => !(kid.nodeType === 3 && !kid.nodeValue.trim()))
+            .every((kid) => kid.nodeType === 3);
           if (allText) {
             const text = Array.from(node.childNodes)
-              .filter((k) => k.nodeType === 3)
-              .map((k) => k.nodeValue.replace(/\s+/g, ' ').trim())
+              .filter((kid) => kid.nodeType === 3)
+              .map((kid) => kid.nodeValue.replace(/\s+/g, ' ').trim())
               .filter(Boolean)
               .join(' ');
             return `${open}>${escapeText(text)}</${node.nodeName}>`;
@@ -183,50 +230,88 @@
       }
     }
 
-    function requireDoc() {
-      const text = input.value.trim();
-      if (!text) {
-        output.textContent = '';
-        setMessage('请粘贴 XML 内容。', true);
-        return null;
+    function updateModeButtons() {
+      const formatted = mode === 'format';
+      formatButton.classList.toggle('is-active', formatted);
+      formatButton.setAttribute('aria-pressed', String(formatted));
+      compressButton.classList.toggle('is-active', !formatted);
+      compressButton.setAttribute('aria-pressed', String(!formatted));
+    }
+
+    function render() {
+      const raw = input.value;
+      clearButton.disabled = raw.length === 0;
+
+      if (!raw.trim()) {
+        setEmptyOutput();
+        setMessage('等待输入。');
+        return;
       }
+
       try {
-        const doc = parseXml(text);
-        output.textContent = '';
-        return doc;
+        const doc = parseXml(raw);
+        output.textContent = serializeDocument(doc, '  ', mode === 'compress');
+        const root = doc.documentElement ? doc.documentElement.nodeName : '';
+        const count = doc.getElementsByTagName('*').length;
+        const action = mode === 'compress' ? '已压缩' : '已格式化';
+        setMessage(`XML 有效 · ${action} · 根元素 <${root}> · ${count} 个元素`);
+        copyButton.disabled = false;
       } catch (error) {
-        showParseError(input.value.trim(), error);
+        showParseError(raw, error);
         setMessage(error.message, true);
-        return null;
+        copyButton.disabled = false;
       }
     }
 
-    document.querySelector('#format').addEventListener('click', () => {
-      const doc = requireDoc();
-      if (!doc) return;
-      output.textContent = serializeDocument(doc, '  ', false);
-      setMessage('XML 有效，已格式化。');
+    function scheduleRender() {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(render, 120);
+    }
+
+    input.value = readSavedInput();
+    render();
+
+    input.addEventListener('input', () => {
+      saveInput(input.value);
+      scheduleRender();
     });
 
-    document.querySelector('#validate').addEventListener('click', () => {
-      const doc = requireDoc();
-      if (!doc) return;
-      const count = doc.getElementsByTagName('*').length;
-      const root = doc.documentElement ? doc.documentElement.nodeName : '';
-      setMessage(`XML 有效 · 根元素 <${root}> · 共 ${count} 个元素。`);
+    input.addEventListener('paste', () => {
+      window.clearTimeout(timer);
+      window.setTimeout(render, 0);
     });
 
-    document.querySelector('#compress').addEventListener('click', () => {
-      const doc = requireDoc();
-      if (!doc) return;
-      output.textContent = serializeDocument(doc, '  ', true);
-      setMessage('已压缩。');
+    input.addEventListener('keydown', (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+        event.preventDefault();
+        render();
+        copyButton.focus();
+      }
     });
 
-    document.querySelector('#copy').addEventListener('click', async () => {
-      if (!output.textContent) return;
+    formatButton.addEventListener('click', () => {
+      mode = 'format';
+      updateModeButtons();
+      render();
+    });
+
+    compressButton.addEventListener('click', () => {
+      mode = 'compress';
+      updateModeButtons();
+      render();
+    });
+
+    clearButton.addEventListener('click', () => {
+      input.value = '';
+      saveInput('');
+      render();
+      input.focus();
+    });
+
+    copyButton.addEventListener('click', async () => {
+      if (copyButton.disabled) return;
       await navigator.clipboard.writeText(output.textContent);
-      setMessage('已复制。');
+      setMessage('已复制到剪贴板。');
     });
   </script>
 </body>
