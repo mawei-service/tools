@@ -1480,7 +1480,7 @@ select.field {
 
 .xml-editor {
   display: grid;
-  grid-template-rows: auto minmax(320px, 1fr) auto;
+  grid-template-rows: 32px 360px 44px;
   gap: var(--space-2);
   min-width: 0;
 }
@@ -1546,14 +1546,17 @@ select.field {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 
-#xml-input {
-  min-height: 360px;
-  resize: vertical;
+#json-input,
+#xml-input,
+#json-output,
+#xml-output {
+  align-self: stretch;
+  min-height: 0;
+  resize: none;
 }
 
 #xml-output {
-  min-height: 360px;
-  max-height: 560px;
+  max-height: none;
 }
 
 .xml-hint,
@@ -1565,6 +1568,8 @@ select.field {
 
 .xml-hint {
   margin: 0;
+  display: flex;
+  align-items: center;
 }
 
 .xml-empty {
@@ -1573,6 +1578,7 @@ select.field {
 
 .xml-pane-foot {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
 }
 
@@ -1582,11 +1588,6 @@ select.field {
   }
 
   .xml-editor {
-    grid-template-rows: auto minmax(220px, 1fr) auto;
-  }
-
-  #xml-input,
-  #xml-output {
-    min-height: 260px;
+    grid-template-rows: 32px 260px 44px;
   }
 }
