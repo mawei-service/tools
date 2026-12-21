@@ -1,4 +1,4 @@
-# Tools
+# it_tools
 
 纯前端工具集合，原生 HTML / CSS / JavaScript，无框架、无构建依赖，部署在 **Cloudflare Pages**。
 
@@ -69,8 +69,6 @@ python -m http.server 4173 --directory public
 ```bash
 npx wrangler pages deploy public --project-name=tools --branch=main
 ```
-
-线上地址：https://tools-4hs.pages.dev/ —— Pages Functions 包含在免费档（每天 10 万次请求），抖音解析接口 `/api/douyin` 就挂在这里，无需自己的服务器。
 
 **Git 集成（可选）**
 
